@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookText, Languages, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Languages, ShieldCheck } from 'lucide-react';
 import '../styles/landing.css';
 
 export default function LandingPage() {
@@ -22,24 +22,14 @@ export default function LandingPage() {
             background, record your own study notes, and walk step by step through Observation,
             Interpretation, and Application across all 66 books of Scripture.
           </p>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-            <Link
-              to="/dashboard"
-              className="nb-btn nb-btn-green"
-              style={{ fontSize: '1.05rem', padding: '14px 26px' }}
-            >
-              Start studying
-              <ArrowRight size={19} />
-            </Link>
-            <Link
-              to="/read"
-              className="nb-btn nb-btn-sand"
-              style={{ fontSize: '1.05rem', padding: '14px 22px' }}
-            >
-              <BookText size={18} />
-              Open the Bible
-            </Link>
-          </div>
+          <Link
+            to="/dashboard"
+            className="nb-btn nb-btn-green"
+            style={{ fontSize: '1.05rem', padding: '14px 26px' }}
+          >
+            Start studying
+            <ArrowRight size={19} />
+          </Link>
         </div>
 
         <div className="landing-right-panel" id="modes">
