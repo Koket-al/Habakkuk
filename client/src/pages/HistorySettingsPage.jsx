@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
-  Cloud,
   Copy,
   Download,
   KeyRound,
@@ -290,15 +289,6 @@ export default function HistorySettingsPage() {
         <h1 style={{ margin: 0, fontSize: '1.9rem', fontWeight: 800 }}>
           Workspace Key &amp; Study Archive
         </h1>
-      </div>
-
-      <div className="nb-alert nb-alert-info">
-        <Cloud size={20} />
-        <div>
-          <strong>Cloud Storage Notice:</strong> Your study notes, book backgrounds, Q&amp;A threads,
-          and IBS analyses are stored in MongoDB Atlas under your private random workspace key. There
-          are no accounts or passwords—<strong>losing this key without a JSON export means losing access to your saved study data.</strong>
-        </div>
       </div>
 
       {error && <div className="nb-alert nb-alert-error">{error}</div>}
