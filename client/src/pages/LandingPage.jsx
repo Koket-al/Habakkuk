@@ -175,13 +175,9 @@ export default function LandingPage() {
       </section>
 
       <footer className="landing-footer-bar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}>
-          <BookOpen size={16} />
-          <span>No accounts or passwords—private random workspace key saved locally and synced to MongoDB Atlas.</span>
+        <div style={{ fontWeight: 700 }}>
+          &copy; {new Date().getFullYear()} 5Kilo Fellowship. All rights reserved.
         </div>
-        <Link to="/history" style={{ fontWeight: 800, textDecoration: 'underline' }}>
-          Manage workspace key &amp; export
-        </Link>
       </footer>
     </main>
   );
