@@ -1,0 +1,254 @@
+import express from 'express';
+import { getIntegrationStatus } from '../config/env.js';
+import { getDatabaseHealth } from '../config/db.js';
+import {
+  requireWorkspaceKey,
+  workspaceAiRateLimiter
+} from '../middleware/security.js';
+import {
+  loadKjvDataset,
+  getBookCatalog,
+  parseAndLookupPassage
+} from '../services/bibleService.js';
+import { analyzePassageText } from '../services/textEngine.js';
+import { lookupOriginalLanguageForVerses } from '../services/stepService.js';
+import { lookupCrossReferencesForVerses } from '../services/xrefService.js';
+import { getDailyQuotaUsage, loadTrustedRegistry } from '../services/researchService.js';
+import {
+  getSavedBookBackground,
+  generateOrLoadBookBackground
+} from '../services/bookBackgroundService.js';
+import {
+  listQaSessions,
+  getQaSession,
+  askStudyQuestion
+} from '../services/qaService.js';
+import {
+  previewAnalysisRequest,
+  startAnalysisJob,
+  getAnalysisJob,
+  listAnalysisJobs,
+  resumeAnalysisJob
+} from '../services/ibsAnalysisService.js';
+import {
+  getWorkspaceSummary,
+  updateWorkspaceState,
+  listStudyNotes,
+  upsertStudyNote,
+  compareUserNotesWithAnalysis,
+  getFullHistory,
+  exportWorkspaceData,
+  importWorkspaceData
+} from '../services/studyWorkspaceService.js';
+
+export const apiRouter = express.Router();
+
+function asyncRoute(fn) {
+  return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+}
+
+apiRouter.get('/health', asyncRoute(async (_req, res) => {
+  let dataset = { loaded: false, counts: null };
+  try {
+    const kjv = loadKjvDataset();
+    dataset = { loaded: true, counts: kjv.meta?.counts || null };
+  } catch {
+    dataset = { loaded: false, counts: null };
+  }
+
+  const quota = await getDailyQuotaUsage();
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    integrations: getIntegrationStatus(),
+    database: getDatabaseHealth(),
+    dataset,
+    quota
+  });
+}));
+
+apiRouter.get('/books', (_req, res) => {
+  const books = getBookCatalog();
+  res.json({
+    translation: 'King James Version (1769)',
+    count: books.length,
+    books
+  });
+});
+
+apiRouter.get('/trusted-sources', (_req, res) => {
+  res.json({ domains: loadTrustedRegistry() });
+});
+
+apiRouter.get('/passage', (req, res) => {
+  const ref = String(req.query.ref || '').trim();
+  const bookId = req.query.bookId ? String(req.query.bookId).trim() : null;
+  const includeWords = req.query.includeWords === '1' || req.query.includeWords === 'true';
+  const includeXrefs = req.query.includeXrefs === '1' || req.query.includeXrefs === 'true';
+
+  const result = parseAndLookupPassage(ref, bookId);
+  if (!result.ok) {
+    return res.status(400).json({ error: result.error });
+  }
+
+  const payload = { ...result };
+  if (includeWords) {
+    if (result.verseCount > 80) {
+      payload.stepWords = {
+        available: false,
+        reason: 'Select 80 or fewer verses at once for word-by-word original language display.'
+      };
+    } else {
+      payload.stepWords = lookupOriginalLanguageForVerses(result.verses);
+    }
+  }
+  if (includeXrefs) {
+    payload.crossReferences = lookupCrossReferencesForVerses(result.verses.slice(0, 60));
+  }
+
+  return res.json(payload);
+});
+
+apiRouter.post('/passage/analyze-text', (req, res) => {
+  const ref = String(req.body?.ref || '').trim();
+  const bookId = req.body?.bookId ? String(req.body.bookId).trim() : null;
+  const parsed = parseAndLookupPassage(ref, bookId);
+  if (!parsed.ok) {
+    return res.status(400).json({ error: parsed.error });
+  }
+  const analysis = analyzePassageText(parsed.verses);
+  return res.json({
+    normalizedRef: parsed.normalizedRef,
+    verseCount: parsed.verseCount,
+    chapterCount: parsed.chapterCount,
+    ...analysis
+  });
+});
+
+// Workspace-scoped routes (require valid UUID v4 X-Workspace-Key header)
+apiRouter.use(requireWorkspaceKey);
+
+apiRouter.get('/workspace', asyncRoute(async (req, res) => {
+  const summary = await getWorkspaceSummary(req.workspaceKey);
+  res.json(summary);
+}));
+
+apiRouter.patch('/workspace', asyncRoute(async (req, res) => {
+  const updated = await updateWorkspaceState(req.workspaceKey, req.body || {});
+  res.json({ workspace: updated });
+}));
+
+// Mode A: Book Background ONLY
+apiRouter.get('/background/:bookId', asyncRoute(async (req, res) => {
+  const saved = await getSavedBookBackground(req.workspaceKey, req.params.bookId);
+  if (!saved) {
+    return res.status(404).json({ error: 'Book background has not been generated yet.' });
+  }
+  return res.json({ ...saved, cached: true });
+}));
+
+apiRouter.post('/background', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
+  const bookId = String(req.body?.bookId || '').trim();
+  const regenerate = Boolean(req.body?.regenerate);
+  const result = await generateOrLoadBookBackground(req.workspaceKey, bookId, { regenerate });
+  res.json(result);
+}));
+
+// Mode B: Questions & Answers ONLY
+apiRouter.get('/ask/history', asyncRoute(async (req, res) => {
+  const sessions = await listQaSessions(req.workspaceKey);
+  res.json({ sessions });
+}));
+
+apiRouter.get('/ask/:sessionId', asyncRoute(async (req, res) => {
+  const session = await getQaSession(req.workspaceKey, req.params.sessionId);
+  if (!session) {
+    return res.status(404).json({ error: 'Q&A session not found.' });
+  }
+  return res.json({ session });
+}));
+
+apiRouter.post('/ask', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
+  const { sessionId, bookId, passageRef, question } = req.body || {};
+  const session = await askStudyQuestion(req.workspaceKey, {
+    sessionId,
+    bookId,
+    passageRef,
+    question
+  });
+  res.json({ session });
+}));
+
+// Mode C: Comprehensive IBS Analysis ONLY
+apiRouter.post('/analyses/preview', (req, res) => {
+  const { referenceInput, chatMessage, defaultBookId } = req.body || {};
+  const preview = previewAnalysisRequest({ referenceInput, chatMessage, defaultBookId });
+  if (!preview.ok) {
+    return res.status(preview.needsClarification ? 200 : 400).json(preview);
+  }
+  return res.json(preview);
+});
+
+apiRouter.post('/analyses', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
+  const { referenceInput, defaultBookId } = req.body || {};
+  const job = await startAnalysisJob(req.workspaceKey, { referenceInput, defaultBookId });
+  res.status(202).json({
+    jobId: job._id,
+    status: job.status,
+    normalizedRef: job.normalizedRef,
+    verseCount: job.verseCount,
+    totalChunks: job.totalChunks,
+    completedChunks: job.completedChunks
+  });
+}));
+
+apiRouter.get('/analyses', asyncRoute(async (req, res) => {
+  const jobs = await listAnalysisJobs(req.workspaceKey);
+  res.json({ analyses: jobs });
+}));
+
+apiRouter.get('/analyses/:id', asyncRoute(async (req, res) => {
+  const job = await getAnalysisJob(req.workspaceKey, req.params.id);
+  if (!job) {
+    return res.status(404).json({ error: 'Analysis report not found.' });
+  }
+  return res.json({ analysis: job });
+}));
+
+apiRouter.post('/analyses/:id/resume', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
+  const job = await resumeAnalysisJob(req.workspaceKey, req.params.id);
+  res.json({ analysis: job });
+}));
+
+// Study Notes, Compare, History, Export, Import
+apiRouter.get('/notes', asyncRoute(async (req, res) => {
+  const bookId = req.query.bookId ? String(req.query.bookId) : null;
+  const notes = await listStudyNotes(req.workspaceKey, bookId);
+  res.json({ notes });
+}));
+
+apiRouter.put('/notes', asyncRoute(async (req, res) => {
+  const note = await upsertStudyNote(req.workspaceKey, req.body || {});
+  res.json({ note });
+}));
+
+apiRouter.post('/notes/compare', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
+  const { referenceKey, analysisId } = req.body || {};
+  const comparison = await compareUserNotesWithAnalysis(req.workspaceKey, { referenceKey, analysisId });
+  res.json({ comparison });
+}));
+
+apiRouter.get('/history', asyncRoute(async (req, res) => {
+  const history = await getFullHistory(req.workspaceKey);
+  res.json(history);
+}));
+
+apiRouter.get('/export', asyncRoute(async (req, res) => {
+  const bundle = await exportWorkspaceData(req.workspaceKey);
+  res.json(bundle);
+}));
+
+apiRouter.post('/import', express.json({ limit: '2mb' }), asyncRoute(async (req, res) => {
+  const result = await importWorkspaceData(req.workspaceKey, req.body);
+  res.json({ ok: true, ...result });
+}));
