@@ -240,7 +240,7 @@ export default function HistorySettingsPage() {
 
   return (
     <main className="nb-container" style={{ padding: '28px 24px 60px', display: 'grid', gap: '22px' }}>
-      <div>
+      <div style={{ textAlign: 'center' }}>
         <span className="nb-pill nb-pill-purple" style={{ marginBottom: '8px' }}>
           Study History &amp; Workspace Key
         </span>
@@ -406,9 +406,9 @@ export default function HistorySettingsPage() {
 
       {/* Study History Lists */}
       {!loading && history && (
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '18px' }}>
-          <div className="nb-card">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+        <section className="history-bento-grid">
+          <div className="nb-card history-bento-third">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
               Studying Space ({history.workspace?.studyingBooks?.length || 0}) &amp; Backgrounds ({history.backgrounds?.length || 0})
             </h2>
             {(history.workspace?.studyingBooks?.length || 0) > 0 && (
@@ -464,8 +464,8 @@ export default function HistorySettingsPage() {
             )}
           </div>
 
-          <div className="nb-card" id="ibs-reports">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+          <div className="nb-card history-bento-third" id="ibs-reports">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
               IBS Analysis Reports ({history.analyses?.length || 0})
             </h2>
             {history.analyses?.length > 0 ? (
@@ -499,8 +499,8 @@ export default function HistorySettingsPage() {
             )}
           </div>
 
-          <div className="nb-card">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+          <div className="nb-card history-bento-third">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
               Study Notes ({history.notes?.length || 0})
             </h2>
             {history.notes?.length > 0 ? (
@@ -532,8 +532,8 @@ export default function HistorySettingsPage() {
             )}
           </div>
 
-          <div className="nb-card">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+          <div className="nb-card history-bento-half">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
               Unresolved Questions ({history.workspace?.unresolvedQuestions?.length || 0})
             </h2>
             <form onSubmit={handleAddUnresolvedQuestion} style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
@@ -585,14 +585,15 @@ export default function HistorySettingsPage() {
             </div>
           </div>
 
-          <div className="nb-card">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+          <div className="nb-card history-bento-half">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.08rem', fontWeight: 800 }}>
               Personal Discoveries ({history.workspace?.discoveries?.length || 0})
             </h2>
             <form onSubmit={handleAddDiscovery} style={{ display: 'flex', gap: '6px', marginBottom: '10px' }}>
               <input
                 type="text"
                 className="nb-input"
+                style={{ flex: '1 1 160px', minWidth: 0 }}
                 placeholder="Log a Scripture discovery..."
                 value={newDiscovery}
                 onChange={(e) => setNewDiscovery(e.target.value)}
