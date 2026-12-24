@@ -94,7 +94,6 @@ export default function BookBackgroundPage() {
             <ArrowLeft size={14} /> Dashboard
           </Link>
           <span className="nb-pill nb-pill-purple">Mode A · Book Background Only</span>
-          {data?.modelUsed && <span className="nb-pill">Model: {data.modelUsed}</span>}
           {data?.cached && <span className="nb-pill nb-pill-green">Loaded from saved study</span>}
         </div>
 

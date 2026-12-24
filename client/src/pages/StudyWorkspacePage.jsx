@@ -907,7 +907,7 @@ export default function StudyWorkspacePage() {
             {compareResult && (
               <div style={{ border: '2px solid var(--ink-black)', background: 'var(--surface-accent-tint)', padding: '14px' }}>
                 <div style={{ fontWeight: 800, marginBottom: '8px' }}>
-                  Comparison Coach ({compareResult.modelUsed})
+                  Comparison Coach
                 </div>
                 {compareResult.affirmedObservations?.length > 0 && (
                   <div style={{ marginBottom: '8px', fontSize: '0.88rem' }}>
@@ -1045,7 +1045,7 @@ export default function StudyWorkspacePage() {
                   }}
                 >
                   <div className="mono" style={{ fontSize: '0.74rem', fontWeight: 800, marginBottom: '6px' }}>
-                    {msg.role === 'user' ? 'YOU ASKED' : `ANSWER · Model: ${msg.modelUsed || 'Gemini'}`}
+                    {msg.role === 'user' ? 'YOU ASKED' : 'ANSWER'}
                   </div>
                   <p style={{ margin: '0 0 10px', whiteSpace: 'pre-wrap' }}>{msg.content}</p>
 

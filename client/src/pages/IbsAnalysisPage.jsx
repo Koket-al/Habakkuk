@@ -213,11 +213,6 @@ export default function IbsAnalysisPage() {
             <ArrowLeft size={14} /> Study Workspace
           </Link>
           <span className="nb-pill nb-pill-purple">Mode C · Comprehensive IBS Analysis</span>
-          {job?.modelUsed && (
-            <span className="nb-pill">
-              Model: {job.modelUsed} {job.fallbackUsed ? '(Fallback)' : ''}
-            </span>
-          )}
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -369,7 +364,6 @@ export default function IbsAnalysisPage() {
                     <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>
                       Observation — {sec.label}
                     </h2>
-                    <span className="mono" style={{ fontSize: '0.76rem' }}>Model: {sec.modelUsed}</span>
                   </div>
 
                   {sec.aiResult?.observation?.repeatedWordsAndPhrasesNotes && (
