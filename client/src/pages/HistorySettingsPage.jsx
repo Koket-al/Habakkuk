@@ -113,15 +113,18 @@ export default function HistorySettingsPage() {
   async function handleExport() {
     setError('');
     try {
-      const bundle = await apiRequest('/api/export', {}, { onWakeup: setWakingUp });
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const [bundle, { buildStudyBackupPdfBlob }] = await Promise.all([
+        apiRequest('/api/export', {}, { onWakeup: setWakingUp }),
+        import('../utils/studyPdf.js')
+      ]);
+      const blob = buildStudyBackupPdfBlob(bundle);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `habakkuk-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `habakkuk-studies-${new Date().toISOString().slice(0, 10)}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatusMsg('Exported JSON study backup.');
+      setStatusMsg('Downloaded your study PDF backup.');
     } catch (err) {
       setError(err.message);
     }
@@ -132,19 +135,19 @@ export default function HistorySettingsPage() {
     if (!file) return;
     setError('');
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
+      const { extractBackupFromUploadedFile } = await import('../utils/studyPdf.js');
+      const parsed = await extractBackupFromUploadedFile(file);
       const res = await apiRequest(
         '/api/import',
         { method: 'POST', body: JSON.stringify(parsed) },
         { onWakeup: setWakingUp }
       );
       setStatusMsg(
-        `Imported backup cleanly (${res.imported?.notes || 0} notes, ${res.imported?.backgrounds || 0} book backgrounds).`
+        `Restored your studies cleanly (${res.imported?.notes || 0} notes, ${res.imported?.backgrounds || 0} book introductions).`
       );
       await loadHistory();
     } catch (err) {
-      setError(`Import failed: ${err.message}`);
+      setError(`Could not restore file: ${err.message}`);
     } finally {
       e.target.value = '';
     }
@@ -429,7 +432,7 @@ export default function HistorySettingsPage() {
                 id="existing-key-input"
                 type="text"
                 className="nb-input mono"
-                placeholder="Paste UUID workspace key..."
+                placeholder="Paste key from another device..."
                 value={existingKeyInput}
                 onChange={(e) => setExistingKeyInput(e.target.value)}
               />
@@ -446,21 +449,22 @@ export default function HistorySettingsPage() {
 
         <div className="nb-card">
           <h2 style={{ margin: '0 0 10px', fontSize: '1.15rem', fontWeight: 800 }}>
-            JSON Export &amp; Validated Import
+            Save &amp; Restore Your Studies
           </h2>
           <p style={{ margin: '0 0 14px', fontSize: '0.9rem', color: 'var(--indigo-deep)' }}>
-            Download a complete portable JSON backup of your notes, book backgrounds, discoveries,
-            Q&amp;As, and IBS reports, or import a backup into this workspace.
+            Download your notes, book introductions, discoveries, Q&amp;As, and study reports as a
+            readable PDF file you can keep or print, or bring your studies back later from a saved
+            Habakkuk PDF file.
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button type="button" className="nb-btn nb-btn-primary" onClick={handleExport}>
-              <Download size={16} /> Export JSON Backup
+              <Download size={16} /> Download Study PDF
             </button>
             <label className="nb-btn nb-btn-sand" style={{ cursor: 'pointer' }}>
-              <Upload size={16} /> Import JSON
+              <Upload size={16} /> Restore from File
               <input
                 type="file"
-                accept="application/json,.json"
+                accept=".pdf,application/pdf,.json,application/json"
                 onChange={handleImportFile}
                 style={{ display: 'none' }}
               />

@@ -398,7 +398,7 @@ export default function Navbar() {
                           type="text"
                           className="nb-input mono"
                           style={{ padding: '6px 9px', fontSize: '0.78rem' }}
-                          placeholder="Paste UUID workspace key..."
+                          placeholder="Paste key from another device..."
                           value={pasteKey}
                           onChange={(e) => setPasteKey(e.target.value)}
                         />
