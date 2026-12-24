@@ -456,7 +456,7 @@ export async function exportWorkspaceData(workspaceKey) {
   return {
     schemaVersion: '1.0',
     exportedAt: new Date().toISOString(),
-    app: 'Berean Desk IBS Agent',
+    app: 'Habakkuk IBS Agent',
     data: {
       activeBookId: history.workspace?.activeBookId || null,
       studyingBooks: history.workspace?.studyingBooks || [],

@@ -1,6 +1,8 @@
 const API_BASE = (import.meta.env?.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '');
-const STORAGE_KEY = 'berean_desk_workspace_key';
-const KEYS_LIST_STORAGE_KEY = 'berean_desk_workspace_keys_v1';
+const STORAGE_KEY = 'habakkuk_workspace_key';
+const KEYS_LIST_STORAGE_KEY = 'habakkuk_workspace_keys_v1';
+const LEGACY_STORAGE_KEY = 'berean_desk_workspace_key';
+const LEGACY_KEYS_LIST_STORAGE_KEY = 'berean_desk_workspace_keys_v1';
 export const MAX_WORKSPACE_KEYS = 3;
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -24,7 +26,14 @@ function nextDefaultUsername(list) {
 
 function readRawSavedList() {
   try {
-    const raw = localStorage.getItem(KEYS_LIST_STORAGE_KEY);
+    let raw = localStorage.getItem(KEYS_LIST_STORAGE_KEY);
+    if (!raw) {
+      const legacyRaw = localStorage.getItem(LEGACY_KEYS_LIST_STORAGE_KEY);
+      if (legacyRaw) {
+        raw = legacyRaw;
+        localStorage.setItem(KEYS_LIST_STORAGE_KEY, legacyRaw);
+      }
+    }
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -52,9 +61,10 @@ function writeSavedList(list) {
 
 export function getOrCreateWorkspaceKey() {
   const saved = readRawSavedList();
-  let key = localStorage.getItem(STORAGE_KEY);
+  let key = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   if (isValidUuid(key)) {
     key = key.trim().toLowerCase();
+    localStorage.setItem(STORAGE_KEY, key);
   } else if (saved.length > 0) {
     key = saved[0].key;
     localStorage.setItem(STORAGE_KEY, key);

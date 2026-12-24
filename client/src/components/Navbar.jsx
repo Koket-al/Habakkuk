@@ -162,8 +162,7 @@ export default function Navbar() {
               letterSpacing: '-0.03em'
             }}
           >
-            <span style={{ color: 'var(--cream-warm)' }}>Berean</span>
-            <span style={{ color: 'var(--orange-flame)' }}>Desk</span>
+            <span style={{ color: 'var(--cream-warm)' }}>Habakkuk</span>
             <span
               className="nb-pill"
               style={{

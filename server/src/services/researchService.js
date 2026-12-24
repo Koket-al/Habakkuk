@@ -117,7 +117,7 @@ async function safeFetchPublicUrl(initialUrl, method) {
       redirect: 'manual',
       signal: AbortSignal.timeout(4500),
       headers: {
-        'User-Agent': 'BereanDesk-IBS-Verifier/1.0',
+        'User-Agent': 'Habakkuk-IBS-Verifier/1.0',
         ...(method === 'GET' ? { Range: 'bytes=0-1024' } : {})
       }
     });

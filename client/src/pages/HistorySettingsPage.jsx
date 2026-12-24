@@ -119,7 +119,7 @@ export default function HistorySettingsPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `berean-desk-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `habakkuk-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
       setStatusMsg('Exported JSON study backup.');

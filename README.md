@@ -1,4 +1,4 @@
-# Berean Desk — Personal Inductive Bible Study (IBS) AI Agent
+# Habakkuk — Personal Inductive Bible Study (IBS) AI Agent
 
 A full-stack JavaScript Inductive Bible Study partner built around one Golden Rule: **you study Scripture independently first**. Selecting a book or asking a question never triggers a full study. Book Background, Questions & Answers, and Comprehensive IBS Analysis are strictly separated in both endpoints and prompts.
 
