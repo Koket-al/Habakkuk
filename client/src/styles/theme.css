@@ -2,6 +2,7 @@
   /* Exact palette from user reference */
   --ink-black: #000000;
   --charcoal-bg: #454545;
+  --page-olive-bg: #263901;
   --crimson-deep: #990100;
   --orange-flame: #ff6100;
   --orange-vivid: #ff5c01;
@@ -11,7 +12,7 @@
   --yellow-bright: #ffed63;
 
   /* Semantic tokens */
-  --surface-page: var(--charcoal-bg);
+  --surface-page: var(--page-olive-bg);
   --surface-card: #fff4e4;
   --surface-soft: var(--cream-warm);
   --surface-muted: var(--peach-warm);
