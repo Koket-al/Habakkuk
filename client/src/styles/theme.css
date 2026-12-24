@@ -300,6 +300,10 @@ textarea {
   font-family: var(--font-mono);
 }
 
+.nb-ethiopic {
+  font-family: 'Noto Sans Ethiopic', var(--font-sans);
+}
+
 .spin-icon {
   animation: nb-spin 1s linear infinite;
 }

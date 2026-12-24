@@ -9,7 +9,8 @@ import {
 import {
   loadKjvDataset,
   getBookCatalog,
-  parseAndLookupPassage
+  parseAndLookupPassage,
+  lookupPassageForVersion
 } from '../services/bibleService.js';
 import { analyzePassageText } from '../services/textEngine.js';
 import { lookupOriginalLanguageForVerses } from '../services/stepService.js';
@@ -90,27 +91,32 @@ apiRouter.get('/passage', (req, res) => {
     return res.status(400).json({ error: 'Reference query must be 200 characters or fewer.' });
   }
   const bookId = req.query.bookId ? String(req.query.bookId).trim().slice(0, 12) : null;
+  const version = req.query.version ? String(req.query.version).trim().toLowerCase().slice(0, 10) : 'kjv';
   const includeWords = req.query.includeWords === '1' || req.query.includeWords === 'true';
   const includeXrefs = req.query.includeXrefs === '1' || req.query.includeXrefs === 'true';
 
-  const result = parseAndLookupPassage(ref, bookId);
+  const result = lookupPassageForVersion(ref, bookId, version);
   if (!result.ok) {
     return res.status(400).json({ error: result.error });
   }
 
   const payload = { ...result };
-  if (includeWords) {
-    if (result.verseCount > 80) {
+  const kjvBase = includeWords || includeXrefs
+    ? (version === 'kjv' ? result : parseAndLookupPassage(ref, bookId))
+    : null;
+
+  if (includeWords && kjvBase?.ok) {
+    if (kjvBase.verseCount > 80) {
       payload.stepWords = {
         available: false,
         reason: 'Select 80 or fewer verses at once for word-by-word original language display.'
       };
     } else {
-      payload.stepWords = lookupOriginalLanguageForVerses(result.verses);
+      payload.stepWords = lookupOriginalLanguageForVerses(kjvBase.verses);
     }
   }
-  if (includeXrefs) {
-    payload.crossReferences = lookupCrossReferencesForVerses(result.verses.slice(0, 60));
+  if (includeXrefs && kjvBase?.ok) {
+    payload.crossReferences = lookupCrossReferencesForVerses(kjvBase.verses.slice(0, 60));
   }
 
   return res.json(payload);

@@ -23,22 +23,26 @@ export default function BibleReaderPage() {
 
   const [selectedBookId, setSelectedBookId] = useState(initialBook);
   const [selectedChapter, setSelectedChapter] = useState(initialChap);
+  const [bibleVersion, setBibleVersion] = useState('kjv');
   const [customRef, setCustomRef] = useState('');
   const [passage, setPassage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const requestSeqRef = useRef(0);
+  const bibleVersionRef = useRef('kjv');
+  bibleVersionRef.current = bibleVersion;
 
   const activeBookIdx = books.findIndex((b) => b.id === selectedBookId);
   const activeBook = activeBookIdx >= 0 ? books[activeBookIdx] : null;
 
-  const loadReference = useCallback(async (refText, bookOverride = null) => {
+  const loadReference = useCallback(async (refText, bookOverride = null, versionOverride = null) => {
     if (!refText?.trim()) return;
     const reqId = ++requestSeqRef.current;
     setLoading(true);
     setError('');
     try {
-      const q = new URLSearchParams({ ref: refText.trim() });
+      const ver = versionOverride || bibleVersionRef.current || 'kjv';
+      const q = new URLSearchParams({ ref: refText.trim(), version: ver });
       if (bookOverride) q.set('bookId', bookOverride);
       const data = await apiRequest(`/api/passage?${q.toString()}`, {}, { onWakeup: setWakingUp });
       if (reqId !== requestSeqRef.current) return;
@@ -188,6 +192,28 @@ export default function BibleReaderPage() {
             </div>
           )}
 
+          <div style={{ flex: '0 1 155px', minWidth: 0 }}>
+            <label className="nb-label" htmlFor="reader-bible-select">Bible</label>
+            <select
+              id="reader-bible-select"
+              className="nb-select"
+              value={bibleVersion}
+              onChange={(e) => {
+                const nextVer = e.target.value;
+                setBibleVersion(nextVer);
+                bibleVersionRef.current = nextVer;
+                const currentTarget = customRef.trim()
+                  || passage?.normalizedRef
+                  || (activeBook?.singleChapter ? activeBook.name : `${activeBook?.name || 'Genesis'} ${selectedChapter}`);
+                loadReference(currentTarget, selectedBookId, nextVer);
+              }}
+            >
+              <option value="kjv">KJV</option>
+              <option value="amh">Amharic</option>
+              <option value="gaz">Afaan Oromoo</option>
+            </select>
+          </div>
+
           <form
             onSubmit={handleCustomLookup}
             style={{ flex: '2 1 240px', display: 'flex', gap: '8px', alignItems: 'end', flexWrap: 'wrap', minWidth: 0 }}
@@ -281,7 +307,16 @@ export default function BibleReaderPage() {
           <strong>Opening Scripture...</strong>
         </div>
       ) : (
-        passage && <KjvVerseBlock verses={passage.verses} normalizedRef={passage.normalizedRef} />
+        passage && (
+          <KjvVerseBlock
+            verses={passage.verses}
+            normalizedRef={passage.normalizedRef}
+            version={passage.version || bibleVersion}
+            translationLabel={passage.translationLabel}
+            copyrightNotice={passage.copyrightNotice}
+            unavailableMessage={passage.unavailableMessage}
+          />
+        )
       )}
 
       {/* Bottom prev/next bar */}

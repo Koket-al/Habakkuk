@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "build:kjv": "node scripts/build-kjv.mjs",
+    "build:translations": "node scripts/build-translations.mjs",
     "build:step": "node scripts/build-stepbible.mjs",
     "build:xrefs": "node scripts/build-xrefs.mjs",
     "test": "node --test tests/*.test.js"

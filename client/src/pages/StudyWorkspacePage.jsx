@@ -33,6 +33,7 @@ export default function StudyWorkspacePage() {
 
   const [selectedBookId, setSelectedBookId] = useState(paramBookId?.toUpperCase() || 'GAL');
   const [refInput, setRefInput] = useState(searchParams.get('ref') || 'Galatians 1:1–10');
+  const [bibleVersion, setBibleVersion] = useState('kjv');
   const [activeTab, setActiveTab] = useState('read'); // 'read' | 'qa' | 'ibs'
 
   // Passage state
@@ -138,7 +139,7 @@ export default function StudyWorkspacePage() {
     }
   }, [setWakingUp]);
 
-  const lookupPassage = useCallback(async (targetRef, bookOverride = selectedBookId) => {
+  const lookupPassage = useCallback(async (targetRef, bookOverride = selectedBookId, versionOverride = bibleVersion) => {
     if (!targetRef?.trim()) return;
     setLoadingPassage(true);
     setPassageError('');
@@ -148,6 +149,7 @@ export default function StudyWorkspacePage() {
       const q = new URLSearchParams({
         ref: targetRef.trim(),
         bookId: bookOverride || '',
+        version: versionOverride || 'kjv',
         includeWords: '1',
         includeXrefs: '1'
       });
@@ -162,7 +164,7 @@ export default function StudyWorkspacePage() {
     } finally {
       setLoadingPassage(false);
     }
-  }, [selectedBookId, setWakingUp, loadSavedNoteForRef]);
+  }, [selectedBookId, bibleVersion, setWakingUp, loadSavedNoteForRef]);
 
   useEffect(() => {
     lookupPassage(refInput, selectedBookId);
@@ -468,11 +470,29 @@ export default function StudyWorkspacePage() {
             </select>
           </div>
 
+          <div style={{ flex: '0 1 165px', minWidth: 0 }}>
+            <label className="nb-label" htmlFor="bible-version-select">Bible</label>
+            <select
+              id="bible-version-select"
+              className="nb-select"
+              value={bibleVersion}
+              onChange={(e) => {
+                const nextVer = e.target.value;
+                setBibleVersion(nextVer);
+                lookupPassage(refInput, selectedBookId, nextVer);
+              }}
+            >
+              <option value="kjv">KJV</option>
+              <option value="amh">Amharic</option>
+              <option value="gaz">Afaan Oromoo</option>
+            </select>
+          </div>
+
           <form
             style={{ flex: '2 1 250px', display: 'flex', gap: '10px', alignItems: 'end', flexWrap: 'wrap', minWidth: 0 }}
             onSubmit={(e) => {
               e.preventDefault();
-              lookupPassage(refInput, selectedBookId);
+              lookupPassage(refInput, selectedBookId, bibleVersion);
             }}
           >
             <div style={{ flex: '1 1 180px', minWidth: 0 }}>
@@ -494,7 +514,7 @@ export default function StudyWorkspacePage() {
             </div>
             <button type="submit" className="nb-btn nb-btn-primary" disabled={loadingPassage}>
               {loadingPassage ? <Loader2 size={16} className="spin-icon" /> : <BookOpen size={16} />}
-              Look up KJV
+              Look up
             </button>
           </form>
         </div>
@@ -665,7 +685,14 @@ export default function StudyWorkspacePage() {
         >
           <div style={{ display: 'grid', gap: '16px' }}>
             {passage && (
-              <KjvVerseBlock verses={passage.verses} normalizedRef={passage.normalizedRef} />
+              <KjvVerseBlock
+                verses={passage.verses}
+                normalizedRef={passage.normalizedRef}
+                version={passage.version || bibleVersion}
+                translationLabel={passage.translationLabel}
+                copyrightNotice={passage.copyrightNotice}
+                unavailableMessage={passage.unavailableMessage}
+              />
             )}
 
             {passage && (

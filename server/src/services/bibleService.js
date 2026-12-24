@@ -5,8 +5,65 @@ import { CANON_BOOKS, CANON_BY_ID, resolveBook } from '../data/canon.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const KJV_PATH = path.resolve(__dirname, '../../data/kjv.json');
+const GAZ_PATH = path.resolve(__dirname, '../../data/gaz.json');
+const AMH_PATH = path.resolve(__dirname, '../../data/amh.json');
+
+export const BIBLE_VERSIONS = {
+  kjv: {
+    id: 'kjv',
+    label: 'KJV',
+    shortLabel: 'KJV 1769',
+    translation: 'King James Version (1769 standardized text)',
+    copyrightNotice: ''
+  },
+  amh: {
+    id: 'amh',
+    label: 'Amharic',
+    shortLabel: 'Amharic (1962 NT)',
+    translation: 'Amharic New Testament (1962)',
+    copyrightNotice: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.'
+  },
+  gaz: {
+    id: 'gaz',
+    label: 'Afaan Oromoo',
+    shortLabel: 'Afaan Oromoo (Biblica® 2022)',
+    translation: 'Biblica® Open New Oromo Contemporary Version™ (Afaan Oromoo)',
+    copyrightNotice: 'Biblica® Open New Oromo Contemporary Version™, © 2022 Biblica, Inc., licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0). Available at www.biblica.com and open.bible.'
+  }
+};
 
 let kjvCache = null;
+const translationCache = new Map();
+
+export function loadTranslationDataset(version) {
+  const key = String(version || '').trim().toLowerCase();
+  if (key === 'kjv') return loadKjvDataset();
+  if (key !== 'gaz' && key !== 'amh') {
+    throw new Error(`Unsupported Bible version "${version}". Choose kjv, amh, or gaz.`);
+  }
+  if (translationCache.has(key)) return translationCache.get(key);
+  const filePath = key === 'gaz' ? GAZ_PATH : AMH_PATH;
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Translation dataset not found at ${filePath}. Run "npm run build:translations" in server/.`);
+  }
+  const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  const booksById = new Map();
+  const chaptersByKey = new Map();
+  for (const book of raw.books) {
+    booksById.set(book.id, book);
+    for (const ch of book.chapters) {
+      chaptersByKey.set(`${book.id}:${ch.chapter}`, ch);
+    }
+  }
+  const loaded = {
+    meta: raw.meta,
+    books: raw.books,
+    booksById,
+    chaptersByKey
+  };
+  translationCache.set(key, loaded);
+  return loaded;
+}
 
 export function loadKjvDataset() {
   if (kjvCache) return kjvCache;
@@ -371,6 +428,125 @@ export function parseAndLookupPassage(input, defaultBookId = null) {
     chapters: chaptersInfo,
     verseCount: verses.length,
     chapterCount: chaptersInfo.length,
+    verses
+  };
+}
+
+/**
+ * Look up a Bible passage in 'kjv' (default), 'amh' (Amharic NT), or 'gaz' (Afaan Oromoo).
+ * Uses KJV 66-book canon & reference validation; never translates via AI or moves text across verse numbers.
+ */
+export function lookupPassageForVersion(input, defaultBookId = null, version = 'kjv') {
+  const ver = String(version || 'kjv').trim().toLowerCase();
+  const meta = BIBLE_VERSIONS[ver];
+  if (!meta) {
+    return { ok: false, error: 'Unsupported Bible choice. Select KJV, Amharic, or Afaan Oromoo.' };
+  }
+
+  const kjvParsed = parseAndLookupPassage(input, defaultBookId);
+  if (!kjvParsed.ok) return kjvParsed;
+
+  if (ver === 'kjv') {
+    return {
+      ...kjvParsed,
+      version: 'kjv',
+      translationLabel: meta.shortLabel,
+      copyrightNotice: meta.copyrightNotice,
+      unavailableMessage: ''
+    };
+  }
+
+  const kjvDs = loadKjvDataset();
+  const ds = loadTranslationDataset(ver);
+  const seenKeys = new Set();
+  const verses = [];
+  let hasUnavailableOt = false;
+
+  for (const r of kjvParsed.ranges) {
+    const canonBook = CANON_BY_ID.get(r.bookId);
+    if (ver === 'amh' && canonBook?.testament === 'OT') {
+      hasUnavailableOt = true;
+      continue;
+    }
+
+    const dsBook = ds.booksById.get(r.bookId);
+    if (!dsBook) {
+      hasUnavailableOt = true;
+      continue;
+    }
+
+    for (let chNum = r.startChapter; chNum <= r.endChapter; chNum += 1) {
+      const kjvCh = kjvDs.chaptersByKey.get(`${r.bookId}:${chNum}`);
+      const dsCh = ds.chaptersByKey.get(`${r.bookId}:${chNum}`);
+      if (!kjvCh || !dsCh) continue;
+
+      const kjvLastVerse = kjvCh.verses[kjvCh.verses.length - 1].verse;
+      const dsMaxVerse = dsCh.verses.reduce((m, v) => Math.max(m, v.endVerse || v.verse), 0);
+
+      const vMin = chNum === r.startChapter ? r.startVerse : 1;
+      let vMax = chNum === r.endChapter ? r.endVerse : kjvLastVerse;
+      // Preserve trailing verse splits (e.g. Amharic John 1:52 or Oromo 3 John 1:15) when whole chapter end is included
+      if (vMax >= kjvLastVerse && dsMaxVerse > kjvLastVerse) {
+        vMax = dsMaxVerse;
+      }
+
+      for (const v of dsCh.verses) {
+        const startV = v.verse;
+        const endV = v.endVerse || v.verse;
+        if (endV < vMin || startV > vMax) continue;
+
+        const entryKey = `${r.bookId}:${chNum}:${startV}-${endV}`;
+        if (seenKeys.has(entryKey)) continue;
+        seenKeys.add(entryKey);
+
+        const isRange = Boolean(v.isRange || endV > startV);
+        const verseLabel = isRange ? `${startV}–${endV}` : `${startV}`;
+        const shortRef = dsBook.singleChapter ? verseLabel : `${chNum}:${verseLabel}`;
+        const fullRef = dsBook.singleChapter ? `${r.bookName} ${verseLabel}` : `${r.bookName} ${chNum}:${verseLabel}`;
+        const titlesBefore = (dsCh.titles || []).filter((t) => t.beforeVerse === startV);
+
+        verses.push({
+          key: entryKey,
+          ref: fullRef,
+          shortRef,
+          bookId: r.bookId,
+          bookName: r.bookName,
+          chapter: chNum,
+          verse: startV,
+          endVerse: endV,
+          isRange,
+          incompleteInCopy: ver === 'amh' && isRange,
+          text: v.text,
+          segments: [{ t: v.text }],
+          paragraphStart: Boolean(v.paragraphStart),
+          poetry: Boolean(v.poetry),
+          stanzaBreak: Boolean(v.stanzaBreak),
+          footnotes: v.footnotes || [],
+          titlesBefore
+        });
+      }
+    }
+  }
+
+  let unavailableMessage = '';
+  if (ver === 'amh' && hasUnavailableOt) {
+    unavailableMessage = verses.length === 0
+      ? 'Amharic not available'
+      : 'Amharic not available for Old Testament passages.';
+  }
+
+  return {
+    ok: true,
+    version: ver,
+    translationLabel: meta.shortLabel,
+    copyrightNotice: ds.meta?.copyright || meta.copyrightNotice,
+    unavailableMessage,
+    normalizedRef: kjvParsed.normalizedRef,
+    ranges: kjvParsed.ranges,
+    bookIds: kjvParsed.bookIds,
+    chapters: kjvParsed.chapters,
+    verseCount: verses.length,
+    chapterCount: kjvParsed.chapterCount,
     verses
   };
 }

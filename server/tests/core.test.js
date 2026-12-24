@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createApp } from '../src/app.js';
-import { loadKjvDataset, parseAndLookupPassage } from '../src/services/bibleService.js';
+import { loadKjvDataset, parseAndLookupPassage, lookupPassageForVersion } from '../src/services/bibleService.js';
 import { getBookOrder, isBookIdsAllowedForOrder } from '../src/data/canon.js';
 import { analyzePassageText } from '../src/services/textEngine.js';
 import { lookupOriginalLanguageForVerses } from '../src/services/stepService.js';
@@ -528,6 +528,63 @@ test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Malf
       })).status,
       400
     );
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('10. Afaan Oromoo (gaz) & Amharic (amh) Passage Lookup: Galatians 1, John 1, Damaged Ranges & OT Notice', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    // Open Galatians 1 and John 1 in all three Bibles (KJV default, Amharic, Afaan Oromoo)
+    for (const ref of ['Galatians 1', 'John 1']) {
+      for (const ver of ['kjv', 'amh', 'gaz']) {
+        const res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent(ref)}&version=${ver}`);
+        assert.equal(res.status, 200, `${ref} (${ver}) must succeed`);
+        const body = await res.json();
+        assert.equal(body.version, ver);
+        assert.ok(body.verses.length > 0, `${ref} (${ver}) must return verses`);
+      }
+    }
+
+    // Amharic John 1:24–26 damaged combined verse range & copyright notice & JHN 1:52 inclusion
+    const amhJhn1Res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('John 1')}&version=amh`);
+    const amhJhn1 = await amhJhn1Res.json();
+    assert.equal(
+      amhJhn1.copyrightNotice,
+      '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.'
+    );
+    const v24to26 = amhJhn1.verses.find((v) => v.verse === 24 && v.endVerse === 26);
+    assert.ok(v24to26, 'John 1 in Amharic must keep 1:24–26 as a combined range');
+    assert.equal(v24to26.shortRef, '1:24–26');
+    assert.equal(v24to26.incompleteInCopy, true);
+    assert.ok(amhJhn1.verses.some((v) => v.verse === 52), 'John 1 in Amharic preserves v.52 split');
+
+    // Direct lookup on John 1:25 in Amharic resolves to combined 1:24–26 without moving text to v.25
+    const amhJhn25 = lookupPassageForVersion('John 1:25', 'JHN', 'amh');
+    assert.equal(amhJhn25.ok, true);
+    assert.equal(amhJhn25.verses.length, 1);
+    assert.equal(amhJhn25.verses[0].shortRef, '1:24–26');
+    assert.equal(amhJhn25.verses[0].incompleteInCopy, true);
+
+    // Amharic Old Testament must report "Amharic not available" without substituting KJV or AI
+    const amhOtRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&version=amh`);
+    assert.equal(amhOtRes.status, 200);
+    const amhOt = await amhOtRes.json();
+    assert.equal(amhOt.unavailableMessage, 'Amharic not available');
+    assert.equal(amhOt.verses.length, 0);
+
+    // Afaan Oromoo (gaz) includes full Biblica CC BY-SA 4.0 copyright notice and all 66 books
+    const gazGen1Res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&version=gaz`);
+    assert.equal(gazGen1Res.status, 200);
+    const gazGen1 = await gazGen1Res.json();
+    assert.match(gazGen1.copyrightNotice, /Biblica/);
+    assert.match(gazGen1.copyrightNotice, /CC BY-SA 4\.0/);
+    assert.match(gazGen1.verses[0].text, /Jalqabatti Waaqni/);
+
+    // Invalid version rejected cleanly
+    const badVerRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('John 1:1')}&version=invalid`);
+    assert.equal(badVerRes.status, 400);
   } finally {
     await new Promise((r) => server.close(r));
   }

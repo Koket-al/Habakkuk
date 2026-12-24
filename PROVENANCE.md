@@ -44,3 +44,28 @@ All Scripture, original-language morphology/lexicons, and cross-references are b
 - **Conversion Steps (`server/scripts/build-xrefs.mjs`):**
   - Parsed `cross_references.txt`, validated every source and target reference against the 66-book KJV dataset (`341,501` valid cross-reference links kept, `3,298` non-positive/unmatched skipped), sorted by community vote weight, and wrote top 12 cross-references per verse into `/server/data/xrefs/<BOOKID>.json`.
 
+---
+
+## 4. Afaan Oromoo — Biblica® Open New Oromo Contemporary Version™
+- **Source Dataset:** eBible.org `gaz` (Latin script)
+- **Download URL:** https://ebible.org/Scriptures/gaz_usfm.zip
+- **Download Date:** 2026-12-24
+- **SHA-256 (`gaz_usfm.zip`):** `4e35ef0bcf228e7731a2ec17ff2bc8390d268df06de5e8e6a9174ee498f7c7f6`
+- **SHA-256 (`server/data/gaz.json`):** `245ae07e9b560718f1321ddc48f86268421ab06b833949d2c7d1485ce7c0cc9d`
+- **Copyright & License:** Biblica® Open New Oromo Contemporary Version™, © 2022 Biblica, Inc., licensed under Creative Commons Attribution-ShareAlike 4.0 International (**CC BY-SA 4.0**). Available at `www.biblica.com` and `open.bible`.
+- **Conversion Steps (`server/scripts/build-translations.mjs`):**
+  - Parsed all 66 canonical USFM books (`1,189` chapters, `31,102` verse entries including 1 combined range at Matthew 2:5–6), preserving multi-line poetry/list verse continuations, extracting footnotes separately, and never altering or moving verse numbers.
+
+---
+
+## 5. Amharic New Testament (1962)
+- **Source Dataset:** eBible.org `amh` (New Testament only, damaged/abridged verse ranges retained verbatim)
+- **Download URL:** https://ebible.org/Scriptures/amh_usfm.zip
+- **Download Date:** 2026-12-24
+- **SHA-256 (`amh_usfm.zip`):** `98a18377d4a3ba2d7ef082a9d31f3fc03d0480574e6053c44b948f31dd6dd77c`
+- **SHA-256 (`server/data/amh.json`):** `abb95cfa14d716593df297528fca9733f1c5190b9dcabd2ec64d7a5abc841db7`
+- **Copyright & License:** © 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia. (Non-commercial use only with full copyright statement included.)
+- **Conversion Steps (`server/scripts/build-translations.mjs`):**
+  - Parsed all 27 canonical New Testament USFM books (`260` chapters, `7,369` verse entries including `254` combined verse ranges such as John 1:24–26), retaining exact verse numbers and flagging every combined verse range `"incomplete in this copy"`. Old Testament passages return `"Amharic not available"`.
+
+
