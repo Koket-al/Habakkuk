@@ -42,9 +42,7 @@ import {
   upsertStudyNote,
   deleteStudyNote,
   compareUserNotesWithAnalysis,
-  getFullHistory,
-  exportWorkspaceData,
-  importWorkspaceData
+  getFullHistory
 } from '../services/studyWorkspaceService.js';
 
 export const apiRouter = express.Router();
@@ -333,14 +331,4 @@ apiRouter.post('/notes/compare', workspaceAiRateLimiter, asyncRoute(async (req, 
 apiRouter.get('/history', asyncRoute(async (req, res) => {
   const history = await getFullHistory(req.workspaceKey);
   res.json(history);
-}));
-
-apiRouter.get('/export', asyncRoute(async (req, res) => {
-  const bundle = await exportWorkspaceData(req.workspaceKey);
-  res.json(bundle);
-}));
-
-apiRouter.post('/import', workspaceWriteRateLimiter, express.json({ limit: '2mb' }), asyncRoute(async (req, res) => {
-  const result = await importWorkspaceData(req.workspaceKey, req.body);
-  res.json({ ok: true, ...result });
 }));

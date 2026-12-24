@@ -265,7 +265,7 @@ test('5. STEPBible & OpenBible Data Verification (if compiled)', () => {
   }
 });
 
-test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests', async () => {
+test('6. Security, Workspace Isolation, Health, & Notes HTTP Tests', async () => {
   assert.equal(isAllowedOrigin('http://localhost:5173'), true);
   assert.equal(isAllowedOrigin('https://attacker-site.example'), false);
 
@@ -295,7 +295,7 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
     const urlKeyRes = await fetch(`${baseUrl}/api/notes?workspaceKey=${crypto.randomUUID()}`);
     assert.equal(urlKeyRes.status, 400);
 
-    // Workspace isolation & notes CRUD + Export/Import
+    // Workspace isolation & notes CRUD
     const wkA = crypto.randomUUID();
     const wkB = crypto.randomUUID();
 
@@ -311,39 +311,31 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
     });
     assert.equal(saveRes.status, 200);
 
+    const listA = await fetch(`${baseUrl}/api/notes`, {
+      headers: { 'X-Workspace-Key': wkA }
+    });
+    const notesA = await listA.json();
+    assert.equal(notesA.notes.length, 1);
+    assert.equal(notesA.notes[0].userObservations, 'Paul asserts apostleship not of men.');
+
     const listB = await fetch(`${baseUrl}/api/notes`, {
       headers: { 'X-Workspace-Key': wkB }
     });
     const notesB = await listB.json();
     assert.equal(notesB.notes.length, 0, 'Workspace B must never see Workspace A notes');
 
+    // Removed export/import routes return 404
     const expRes = await fetch(`${baseUrl}/api/export`, {
       headers: { 'X-Workspace-Key': wkA }
     });
-    const bundle = await expRes.json();
-    assert.equal(bundle.data.notes.length, 1);
-
-    // Import into Workspace B and verify
-    const badImport = await fetch(`${baseUrl}/api/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
-      body: JSON.stringify({ bad: true })
-    });
-    assert.equal(badImport.status, 400);
+    assert.equal(expRes.status, 404);
 
     const impRes = await fetch(`${baseUrl}/api/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
-      body: JSON.stringify(bundle)
+      body: JSON.stringify({})
     });
-    assert.equal(impRes.status, 200);
-
-    const listBAfter = await fetch(`${baseUrl}/api/notes`, {
-      headers: { 'X-Workspace-Key': wkB }
-    });
-    const notesBAfter = await listBAfter.json();
-    assert.equal(notesBAfter.notes.length, 1);
-    assert.equal(notesBAfter.notes[0].userObservations, 'Paul asserts apostleship not of men.');
+    assert.equal(impRes.status, 404);
 
     // CORS blocks disallowed origin
     const corsBlock = await fetch(`${baseUrl}/api/health`, {
@@ -368,25 +360,7 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
     const redacted = formatAiErrorMessage(new Error('Failed calling https://x.test?key=SECRET123 Bearer TOPSECRET'));
     assert.doesNotMatch(redacted, /SECRET123|TOPSECRET/);
 
-    // Reject javascript: XSS links on import & oversized inputs on AI/passage routes
-    const xssImport = await fetch(`${baseUrl}/api/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
-      body: JSON.stringify({
-        schemaVersion: '1.0',
-        data: {
-          backgrounds: [
-            {
-              bookId: 'GAL',
-              bookName: 'Galatians',
-              report: {},
-              sources: [{ title: 'Bad', url: 'javascript:alert(1)' }]
-            }
-          ]
-        }
-      })
-    });
-    assert.equal(xssImport.status, 400);
+    // Reject oversized inputs on AI/passage routes
 
     const longAsk = await fetch(`${baseUrl}/api/ask`, {
       method: 'POST',
@@ -500,7 +474,7 @@ test('8. Explicit Studying-Space Opt-In & Workspace/Note Delete Endpoints', asyn
   }
 });
 
-test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Nested Import XSS', async () => {
+test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Malformed Inputs', async () => {
   // SSRF / Private IP checks
   assert.equal(isSafePublicHttpsUrl('http://127.0.0.1:8080/'), false);
   assert.equal(isSafePublicHttpsUrl('http://169.254.169.254/latest/meta-data/'), false);
@@ -554,44 +528,6 @@ test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Nest
       })).status,
       400
     );
-
-    // Reject nested javascript: URL inside imported Q&A sessions or analyses
-    const nestedXss = await fetch(`${baseUrl}/api/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
-      body: JSON.stringify({
-        schemaVersion: '1.0',
-        data: {
-          qaSessions: [{
-            title: 'Test',
-            messages: [{
-              role: 'assistant',
-              content: 'Answer',
-              sources: [{ title: 'XSS', url: 'javascript:alert(document.cookie)' }]
-            }]
-          }]
-        }
-      })
-    });
-    assert.equal(nestedXss.status, 400);
-
-    const nestedAnalysisXss = await fetch(`${baseUrl}/api/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
-      body: JSON.stringify({
-        schemaVersion: '1.0',
-        data: {
-          analyses: [{
-            referenceInput: 'Galatians 1:1',
-            normalizedRef: 'Galatians 1:1',
-            finalReport: {
-              sources: [{ title: 'XSS', url: 'javascript:alert(1)' }]
-            }
-          }]
-        }
-      })
-    });
-    assert.equal(nestedAnalysisXss.status, 400);
   } finally {
     await new Promise((r) => server.close(r));
   }
