@@ -291,7 +291,7 @@ async function main() {
     const content = entry.getData().toString('utf8');
     const parsed = parseBookUsfm(content);
     if (!CANON_BY_ID.has(parsed.bookId)) {
-      throw new Error(`Unexpected book outside 66-book Protestant canon: ${parsed.bookId}`);
+      throw new Error(`Unexpected book outside 66-book Bible: ${parsed.bookId}`);
     }
     parsedById.set(parsed.bookId, parsed);
   }

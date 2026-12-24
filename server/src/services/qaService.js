@@ -196,7 +196,7 @@ export async function askStudyQuestion(
     ? historyTurns.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n')
     : 'None';
 
-  const userPrompt = `Active Study Book: ${activeBook ? activeBook.name : 'General Bible Study (66-book Protestant canon)'}
+  const userPrompt = `Active Study Book: ${activeBook ? activeBook.name : 'General Bible Study (66-book Bible)'}
 Previous Conversation Turns:
 ${historyText}
 

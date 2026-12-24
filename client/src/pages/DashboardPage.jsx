@@ -277,7 +277,7 @@ export default function DashboardPage() {
         >
           <div>
             <span className="nb-pill nb-pill-purple" style={{ marginBottom: '6px' }}>
-              <Layers size={13} /> 66-Book Protestant Canon
+              <Layers size={13} /> 66 Books of the Bible
             </span>
             <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800 }}>
               Choose a Book to Study

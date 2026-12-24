@@ -3,7 +3,7 @@
 A full-stack JavaScript Inductive Bible Study partner built around one Golden Rule: **you study Scripture independently first**. Selecting a book or asking a question never triggers a full study. Book Background, Questions & Answers, and Comprehensive IBS Analysis are strictly separated in both endpoints and prompts.
 
 ## Features
-- **1769 King James Version (Bundled):** 66-book Protestant canon (`39` OT, `27` NT), `1,189` chapters, `31,102` verses converted from eBible.org `eng-kjv2006` USFM. Preserves divine names (`LORD` / `GOD`), translator-added italics, paragraph breaks, titles, and footnotes with zero runtime Bible API calls.
+- **1769 King James Version (Bundled):** 66 books of the Bible (`39` OT, `27` NT), `1,189` chapters, `31,102` verses converted from eBible.org `eng-kjv2006` USFM. Preserves divine names (`LORD` / `GOD`), translator-added italics, paragraph breaks, titles, and footnotes with zero runtime Bible API calls.
 - **Original Languages & Cross-References:** Bundled Tyndale House **STEPBible-Data** (CC BY 4.0) — `TAHOT`, `TAGNT` (prioritizing Textus Receptus readings behind the KJV), `TBESH`, and `TBESG` — plus **OpenBible.info** cross-references (CC BY 4.0).
 - **Deterministic Text-Analysis Engine (Code, not AI):** Exact word counts with verse locations, divine-name distinction (`LORD` vs `Lord`), longest maximal repeated phrases (not crossing `. ? !`), separate related-word families, optional per-chapter breakdown, and transparent stopword filtering.
 - **Three Enforced Study Modes:**

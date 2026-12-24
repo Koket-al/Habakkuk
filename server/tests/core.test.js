@@ -110,7 +110,7 @@ test('2. Reference Parser: single, multi, chapter, cross-chapter, whole book, si
 
   const apocrypha = parseAndLookupPassage('2 Maccabees 1:1');
   assert.equal(apocrypha.ok, false);
-  assert.match(apocrypha.error, /66-book Protestant canon/);
+  assert.match(apocrypha.error, /66-book Bible/);
 });
 
 test('3. Text-Analysis Engine: Required Galatians 1:6–9 test, divine names, related forms & per-chapter', () => {

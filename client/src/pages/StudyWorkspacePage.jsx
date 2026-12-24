@@ -347,7 +347,7 @@ export default function StudyWorkspacePage() {
       <section className="nb-card" style={{ background: 'var(--bg-sand)', display: 'grid', gap: '14px' }}>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
           <div style={{ minWidth: '200px', flex: '0 1 240px' }}>
-            <label className="nb-label" htmlFor="book-select">Book (66-Book Canon)</label>
+            <label className="nb-label" htmlFor="book-select">Book (66 Books of the Bible)</label>
             <select
               id="book-select"
               className="nb-select"

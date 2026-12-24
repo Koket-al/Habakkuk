@@ -282,7 +282,7 @@ export function parseAndLookupPassage(input, defaultBookId = null) {
         if (explicitBookName) {
           return {
             ok: false,
-            error: `"${explicitBookName}" is not a recognized book in the 66-book Protestant canon.`
+            error: `"${explicitBookName}" is not a recognized book in the 66-book Bible.`
           };
         }
         return {

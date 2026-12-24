@@ -19,7 +19,7 @@ export default function LandingPage() {
           </h1>
           <p className="landing-sub">
             Your personal Inductive Bible Study partner for the standardized 1769 King James Version
-            and 66-book Protestant canon. Read independently first, then explore Observation,
+            across all 66 books of the Bible. Read independently first, then explore Observation,
             Interpretation, and Application with sourced scholarship.
           </p>
           <Link

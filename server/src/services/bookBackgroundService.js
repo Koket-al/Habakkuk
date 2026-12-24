@@ -206,7 +206,7 @@ export async function generateOrLoadBookBackground(workspaceKey, bookId, { regen
   const cleanId = String(bookId || '').toUpperCase();
   const bookMeta = CANON_BY_ID.get(cleanId);
   if (!bookMeta) {
-    const err = new Error(`Book "${bookId}" is not in the 66-book Protestant canon.`);
+    const err = new Error(`Book "${bookId}" is not in the 66-book Bible.`);
     err.status = 400;
     throw err;
   }

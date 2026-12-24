@@ -5,7 +5,7 @@ All Scripture, original-language morphology/lexicons, and cross-references are b
 ---
 
 ## 1. King James Version (Standardized 1769 Text)
-- **Source Dataset:** eBible.org `eng-kjv2006` (66-book Protestant protocanon edition with Strong's markup)
+- **Source Dataset:** eBible.org `eng-kjv2006` (66-book edition with Strong's markup)
 - **Download URL:** https://ebible.org/Scriptures/eng-kjv2006_usfm.zip
 - **Download Date:** 2026-12-24
 - **SHA-256 (`eng-kjv2006_usfm.zip`):** `78f16ccdd16a03866285e103a0bb147480efaab6466d345e6de26a6cf0486d92`
@@ -13,7 +13,7 @@ All Scripture, original-language morphology/lexicons, and cross-references are b
 - **License & Legal Notice:** Public Domain (eBible.org / Crosswire Bible Society). In the United Kingdom, printing or importing printed copies is restricted by Crown letters patent held by Cambridge University Press, Oxford University Press, and Collins.
 - **Attribution:** Courtesy of Crosswire Bible Society and eBible.org (https://eBible.org).
 - **Conversion Steps (`server/scripts/build-kjv.mjs`):**
-  1. Parsed all 66 USFM files (`02-GEN` through `96-REV`) in exact Protestant canonical order.
+  1. Parsed all 66 USFM files (`02-GEN` through `96-REV`) in standard biblical order.
   2. Stripped embedded Strong's tags (`\w ...|strong="..."\w*` and nested `\+w ...\+w*`) while retaining exact 1769 surface wording and punctuation.
   3. Rendered `\nd` / `\+nd` divine-name markers as `LORD` / `GOD` (`LORD’s`, `JEHOVAH`, `Jah`) with `d: 1` segment flag so `LORD` and `GOD` remain distinct from `Lord` and `God`.
   4. Flagged translator-supplied italic spans (`\add` / `\+add`) with `i: 1` segment flag and words of Jesus (`\wj`) with `j: 1`.
