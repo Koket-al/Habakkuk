@@ -77,21 +77,25 @@ export default function SourceList({ sources = [], researchStatus = 'ok', resear
                 </div>
 
                 <h4 style={{ margin: '0 0 6px', fontSize: '1rem', fontWeight: 800 }}>
-                  <a
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      color: 'var(--purple-royal)',
-                      textDecoration: 'underline'
-                    }}
-                  >
-                    {src.title}
-                    <ExternalLink size={14} />
-                  </a>
+                  {/^https?:\/\//i.test(String(src.url || '')) ? (
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        color: 'var(--purple-royal)',
+                        textDecoration: 'underline'
+                      }}
+                    >
+                      {src.title}
+                      <ExternalLink size={14} />
+                    </a>
+                  ) : (
+                    <span>{src.title}</span>
+                  )}
                 </h4>
 
                 <p style={{ margin: '0 0 6px', fontSize: '0.9rem', lineHeight: 1.55 }}>

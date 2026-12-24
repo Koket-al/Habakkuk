@@ -1,9 +1,10 @@
 import express from 'express';
 import { getIntegrationStatus } from '../config/env.js';
-import { getDatabaseHealth } from '../config/db.js';
+import { getDatabaseHealth, waitForDatabaseReady } from '../config/db.js';
 import {
   requireWorkspaceKey,
-  workspaceAiRateLimiter
+  workspaceAiRateLimiter,
+  workspaceWriteRateLimiter
 } from '../middleware/security.js';
 import {
   loadKjvDataset,
@@ -68,6 +69,7 @@ apiRouter.get('/health', asyncRoute(async (_req, res) => {
 }));
 
 apiRouter.get('/books', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
   const books = getBookCatalog();
   res.json({
     translation: 'King James Version (1769)',
@@ -77,12 +79,16 @@ apiRouter.get('/books', (_req, res) => {
 });
 
 apiRouter.get('/trusted-sources', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
   res.json({ domains: loadTrustedRegistry() });
 });
 
 apiRouter.get('/passage', (req, res) => {
   const ref = String(req.query.ref || '').trim();
-  const bookId = req.query.bookId ? String(req.query.bookId).trim() : null;
+  if (ref.length > 200) {
+    return res.status(400).json({ error: 'Reference query must be 200 characters or fewer.' });
+  }
+  const bookId = req.query.bookId ? String(req.query.bookId).trim().slice(0, 12) : null;
   const includeWords = req.query.includeWords === '1' || req.query.includeWords === 'true';
   const includeXrefs = req.query.includeXrefs === '1' || req.query.includeXrefs === 'true';
 
@@ -111,7 +117,10 @@ apiRouter.get('/passage', (req, res) => {
 
 apiRouter.post('/passage/analyze-text', (req, res) => {
   const ref = String(req.body?.ref || '').trim();
-  const bookId = req.body?.bookId ? String(req.body.bookId).trim() : null;
+  if (ref.length > 200) {
+    return res.status(400).json({ error: 'Reference must be 200 characters or fewer.' });
+  }
+  const bookId = req.body?.bookId ? String(req.body.bookId).trim().slice(0, 12) : null;
   const parsed = parseAndLookupPassage(ref, bookId);
   if (!parsed.ok) {
     return res.status(400).json({ error: parsed.error });
@@ -127,6 +136,10 @@ apiRouter.post('/passage/analyze-text', (req, res) => {
 
 // Workspace-scoped routes (require valid UUID v4 X-Workspace-Key header)
 apiRouter.use(requireWorkspaceKey);
+apiRouter.use((_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  waitForDatabaseReady(5000).then(() => next()).catch(next);
+});
 
 apiRouter.get('/workspace', asyncRoute(async (req, res) => {
   const summary = await getWorkspaceSummary(req.workspaceKey);
@@ -170,6 +183,12 @@ apiRouter.get('/ask/:sessionId', asyncRoute(async (req, res) => {
 
 apiRouter.post('/ask', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
   const { sessionId, bookId, passageRef, question } = req.body || {};
+  if (String(question || '').length > 2000) {
+    return res.status(400).json({ error: 'Question must be 2,000 characters or fewer.' });
+  }
+  if (String(passageRef || '').length > 200) {
+    return res.status(400).json({ error: 'Passage reference must be 200 characters or fewer.' });
+  }
   const session = await askStudyQuestion(req.workspaceKey, {
     sessionId,
     bookId,
@@ -182,6 +201,9 @@ apiRouter.post('/ask', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
 // Mode C: Comprehensive IBS Analysis ONLY
 apiRouter.post('/analyses/preview', (req, res) => {
   const { referenceInput, chatMessage, defaultBookId } = req.body || {};
+  if (String(referenceInput || '').length > 200 || String(chatMessage || '').length > 1000) {
+    return res.status(400).json({ error: 'Input exceeds maximum length.' });
+  }
   const preview = previewAnalysisRequest({ referenceInput, chatMessage, defaultBookId });
   if (!preview.ok) {
     return res.status(preview.needsClarification ? 200 : 400).json(preview);
@@ -191,6 +213,9 @@ apiRouter.post('/analyses/preview', (req, res) => {
 
 apiRouter.post('/analyses', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
   const { referenceInput, defaultBookId } = req.body || {};
+  if (String(referenceInput || '').length > 200) {
+    return res.status(400).json({ error: 'Passage reference must be 200 characters or fewer.' });
+  }
   const job = await startAnalysisJob(req.workspaceKey, { referenceInput, defaultBookId });
   res.status(202).json({
     jobId: job._id,
@@ -227,7 +252,7 @@ apiRouter.get('/notes', asyncRoute(async (req, res) => {
   res.json({ notes });
 }));
 
-apiRouter.put('/notes', asyncRoute(async (req, res) => {
+apiRouter.put('/notes', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
   const note = await upsertStudyNote(req.workspaceKey, req.body || {});
   res.json({ note });
 }));
@@ -248,7 +273,7 @@ apiRouter.get('/export', asyncRoute(async (req, res) => {
   res.json(bundle);
 }));
 
-apiRouter.post('/import', express.json({ limit: '2mb' }), asyncRoute(async (req, res) => {
+apiRouter.post('/import', workspaceWriteRateLimiter, express.json({ limit: '2mb' }), asyncRoute(async (req, res) => {
   const result = await importWorkspaceData(req.workspaceKey, req.body);
   res.json({ ok: true, ...result });
 }));

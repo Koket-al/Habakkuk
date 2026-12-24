@@ -349,32 +349,83 @@ export async function exportWorkspaceData(workspaceKey) {
 }
 
 const ImportPayloadSchema = z.object({
-  schemaVersion: z.string(),
+  schemaVersion: z.string().max(20),
   data: z.object({
-    activeBookId: z.string().nullable().optional(),
-    completedPassages: z.array(z.any()).max(1000).optional().default([]),
-    unresolvedQuestions: z.array(z.any()).max(1000).optional().default([]),
-    discoveries: z.array(z.any()).max(1000).optional().default([]),
+    activeBookId: z.string().max(10).nullable().optional(),
+    completedPassages: z.array(z.object({
+      referenceKey: z.string().max(150),
+      normalizedRef: z.string().max(150),
+      bookId: z.string().max(10).optional().default(''),
+      completedAt: z.any().optional()
+    })).max(1000).optional().default([]),
+    unresolvedQuestions: z.array(z.object({
+      id: z.string().max(80).optional(),
+      bookId: z.string().max(10).optional().default(''),
+      ref: z.string().max(120).optional().default(''),
+      question: z.string().max(1000),
+      resolved: z.boolean().optional().default(false),
+      createdAt: z.any().optional()
+    })).max(1000).optional().default([]),
+    discoveries: z.array(z.object({
+      id: z.string().max(80).optional(),
+      bookId: z.string().max(10).optional().default(''),
+      ref: z.string().max(120).optional().default(''),
+      note: z.string().max(2000),
+      createdAt: z.any().optional()
+    })).max(1000).optional().default([]),
     backgrounds: z.array(z.object({
-      bookId: z.string(),
-      bookName: z.string(),
-      report: z.any(),
-      sources: z.array(z.any()).optional().default([]),
-      researchStatus: z.string().optional().default('ok'),
-      modelUsed: z.string().optional().default('')
+      bookId: z.string().max(10),
+      bookName: z.string().max(60),
+      report: z.record(z.any()),
+      sources: z.array(z.object({
+        id: z.string().max(10).optional(),
+        title: z.string().max(300).optional(),
+        url: z.string().max(800).refine((u) => /^https?:\/\//i.test(u), 'Must be http/https URL').optional(),
+        institution: z.string().max(120).optional(),
+        excerpt: z.string().max(1200).optional(),
+        excerptNote: z.string().max(400).optional(),
+        linkVerified: z.boolean().optional()
+      })).max(30).optional().default([]),
+      researchStatus: z.string().max(40).optional().default('ok'),
+      modelUsed: z.string().max(80).optional().default('')
     })).max(66).optional().default([]),
     notes: z.array(z.object({
-      bookId: z.string(),
-      referenceKey: z.string(),
-      normalizedRef: z.string(),
-      userObservations: z.string().optional().default(''),
-      userInterpretation: z.string().optional().default(''),
-      userApplication: z.string().optional().default(''),
-      userNotes: z.string().optional().default(''),
+      bookId: z.string().max(10),
+      referenceKey: z.string().max(150),
+      normalizedRef: z.string().max(150),
+      userObservations: z.string().max(20000).optional().default(''),
+      userInterpretation: z.string().max(20000).optional().default(''),
+      userApplication: z.string().max(20000).optional().default(''),
+      userNotes: z.string().max(20000).optional().default(''),
       status: z.enum(['studying', 'completed']).optional().default('studying')
     })).max(2000).optional().default([]),
-    analyses: z.array(z.any()).max(500).optional().default([]),
-    qaSessions: z.array(z.any()).max(500).optional().default([])
+    analyses: z.array(z.object({
+      referenceInput: z.string().max(200),
+      normalizedRef: z.string().max(200),
+      bookIds: z.array(z.string().max(10)).max(66).optional().default([]),
+      verseCount: z.number().int().min(0).max(32000).optional().default(0),
+      status: z.enum(['queued', 'running', 'paused_rate_limit', 'completed', 'failed']).optional().default('completed'),
+      modelUsed: z.string().max(80).optional().default(''),
+      fallbackUsed: z.boolean().optional().default(false),
+      totalChunks: z.number().int().min(1).max(200).optional().default(1),
+      completedChunks: z.number().int().min(0).max(200).optional().default(0),
+      chunks: z.array(z.record(z.any())).max(200).optional().default([]),
+      synthesis: z.record(z.any()).nullable().optional(),
+      finalReport: z.record(z.any()).nullable().optional()
+    })).max(500).optional().default([]),
+    qaSessions: z.array(z.object({
+      bookId: z.string().max(10).nullable().optional(),
+      title: z.string().max(200).optional().default('Study Q&A'),
+      messages: z.array(z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(20000),
+        structuredAnswer: z.record(z.any()).nullable().optional(),
+        verifiedScripture: z.array(z.any()).max(40).optional().default([]),
+        sources: z.array(z.any()).max(30).optional().default([]),
+        researchStatus: z.string().max(40).optional().default('ok'),
+        modelUsed: z.string().max(80).optional().default('')
+      })).max(200)
+    })).max(500).optional().default([])
   })
 });
 
@@ -409,7 +460,7 @@ export async function importWorkspaceData(workspaceKey, rawJson) {
     { workspaceKey },
     {
       $set: {
-        activeBookId: d.activeBookId || null,
+        activeBookId: d.activeBookId ? d.activeBookId.toUpperCase() : null,
         completedPassages: d.completedPassages,
         unresolvedQuestions: d.unresolvedQuestions,
         discoveries: d.discoveries
@@ -419,10 +470,21 @@ export async function importWorkspaceData(workspaceKey, rawJson) {
   );
 
   for (const bg of d.backgrounds) {
-    if (!CANON_BY_ID.has(bg.bookId.toUpperCase())) continue;
+    const upper = bg.bookId.toUpperCase();
+    if (!CANON_BY_ID.has(upper)) continue;
     await BookBackground.findOneAndUpdate(
-      { workspaceKey, bookId: bg.bookId.toUpperCase() },
-      { $set: { ...bg, workspaceKey, bookId: bg.bookId.toUpperCase() } },
+      { workspaceKey, bookId: upper },
+      {
+        $set: {
+          workspaceKey,
+          bookId: upper,
+          bookName: bg.bookName,
+          report: bg.report,
+          sources: bg.sources,
+          researchStatus: bg.researchStatus,
+          modelUsed: bg.modelUsed
+        }
+      },
       { upsert: true }
     );
   }
@@ -430,26 +492,47 @@ export async function importWorkspaceData(workspaceKey, rawJson) {
   for (const n of d.notes) {
     await StudyNote.findOneAndUpdate(
       { workspaceKey, referenceKey: n.referenceKey },
-      { $set: { ...n, workspaceKey } },
+      {
+        $set: {
+          workspaceKey,
+          bookId: n.bookId.toUpperCase(),
+          referenceKey: n.referenceKey,
+          normalizedRef: n.normalizedRef,
+          userObservations: n.userObservations,
+          userInterpretation: n.userInterpretation,
+          userApplication: n.userApplication,
+          userNotes: n.userNotes,
+          status: n.status
+        }
+      },
       { upsert: true }
     );
   }
 
   for (const a of d.analyses) {
-    if (!a.normalizedRef || !a.referenceInput) continue;
     await AnalysisJob.create({
-      ...a,
-      _id: undefined,
-      workspaceKey
+      workspaceKey,
+      referenceInput: a.referenceInput,
+      normalizedRef: a.normalizedRef,
+      bookIds: a.bookIds,
+      verseCount: a.verseCount,
+      status: a.status,
+      modelUsed: a.modelUsed,
+      fallbackUsed: a.fallbackUsed,
+      totalChunks: a.totalChunks,
+      completedChunks: a.completedChunks,
+      chunks: a.chunks,
+      synthesis: a.synthesis ?? null,
+      finalReport: a.finalReport ?? null
     });
   }
 
   for (const q of d.qaSessions) {
-    if (!Array.isArray(q.messages)) continue;
     await QaSession.create({
-      ...q,
-      _id: undefined,
-      workspaceKey
+      workspaceKey,
+      bookId: q.bookId ? q.bookId.toUpperCase() : null,
+      title: q.title,
+      messages: q.messages
     });
   }
 

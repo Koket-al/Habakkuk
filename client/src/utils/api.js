@@ -43,6 +43,9 @@ export async function apiRequest(path, options = {}, { onWakeup = null } = {}) {
     const slowTimer = setTimeout(() => {
       if (onWakeup) onWakeup(true);
     }, 2800);
+    const timeoutTimer = setTimeout(() => {
+      controller.abort();
+    }, 35000);
 
     try {
       const res = await fetch(url, {
@@ -51,10 +54,11 @@ export async function apiRequest(path, options = {}, { onWakeup = null } = {}) {
         signal: controller.signal
       });
       clearTimeout(slowTimer);
+      clearTimeout(timeoutTimer);
       if (onWakeup) onWakeup(false);
 
-      // Render 502/503 during cold boot: wait and retry cleanly
-      if ((res.status === 502 || res.status === 503) && attempt < maxAttempts) {
+      // Render 502/503/504 during cold boot: wait and retry cleanly
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
         if (onWakeup) onWakeup(true);
         await new Promise((r) => setTimeout(r, 4000 * attempt));
         continue;
@@ -71,7 +75,8 @@ export async function apiRequest(path, options = {}, { onWakeup = null } = {}) {
       return data;
     } catch (err) {
       clearTimeout(slowTimer);
-      if (err.name === 'TypeError' && attempt < maxAttempts) {
+      clearTimeout(timeoutTimer);
+      if ((err.name === 'TypeError' || err.name === 'AbortError') && attempt < maxAttempts) {
         if (onWakeup) onWakeup(true);
         await new Promise((r) => setTimeout(r, 3500 * attempt));
         continue;

@@ -19,6 +19,13 @@ export async function connectDatabase() {
       family: 4
     });
     lastDbError = null;
+    mongoose.connection.on('disconnected', () => {
+      console.warn('[db] MongoDB disconnected');
+    });
+    mongoose.connection.on('reconnected', () => {
+      console.log('[db] MongoDB reconnected');
+    });
+
     console.log(`[db] Connected to MongoDB (database: ${mongoose.connection.name || 'default'})`);
     return true;
   } catch (err) {
@@ -26,6 +33,21 @@ export async function connectDatabase() {
     console.error('[db] Connection error:', err.message);
     return false;
   }
+}
+
+export async function waitForDatabaseReady(timeoutMs = 5000) {
+  if (mongoose.connection.readyState === 1) return true;
+  if (mongoose.connection.readyState !== 2) return false;
+  await new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    mongoose.connection.once('connected', done);
+    mongoose.connection.once('error', done);
+  });
+  return mongoose.connection.readyState === 1;
 }
 
 export function getDatabaseHealth() {

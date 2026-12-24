@@ -9,14 +9,21 @@ dns.setDefaultResultOrder('ipv4first');
 
 async function main() {
   loadKjvDataset();
-  const dbConnected = await connectDatabase();
-  if (dbConnected) {
-    await resumeIncompleteJobsOnBoot();
-  }
   const app = createApp();
   app.listen(env.port, () => {
     console.log(`[server] Listening on port ${env.port} (${env.nodeEnv})`);
   });
+
+  // Connect to MongoDB without blocking port binding so Render health checks pass immediately
+  connectDatabase()
+    .then(async (dbConnected) => {
+      if (dbConnected) {
+        await resumeIncompleteJobsOnBoot();
+      }
+    })
+    .catch((err) => {
+      console.error('[db] Background init error:', err.message);
+    });
 }
 
 main().catch((err) => {

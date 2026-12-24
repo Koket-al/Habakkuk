@@ -40,7 +40,13 @@ export function sanitizeNoSql(value) {
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     const clean = {};
     for (const [key, val] of Object.entries(value)) {
-      if (key.startsWith('$') || key.includes('.')) {
+      if (
+        key.startsWith('$') ||
+        key.includes('.') ||
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
         continue;
       }
       clean[key] = sanitizeNoSql(val);
@@ -108,17 +114,37 @@ export const workspaceAiRateLimiter = rateLimit({
   }
 });
 
+export const workspaceWriteRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator(req) {
+    const wk = req.get('X-Workspace-Key');
+    return `${req.ip}:${isValidWorkspaceKey(wk) ? wk.toLowerCase() : 'anon'}`;
+  },
+  message: {
+    error: 'Too many write requests for this workspace. Please slow down.'
+  }
+});
+
+function redactSecrets(text) {
+  return String(text || '')
+    .replace(/([?&](?:key|apiKey|token)=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
+}
+
 export function errorHandler(err, _req, res, _next) {
   const status = err.status || err.statusCode || 500;
   if (status >= 500) {
-    console.error('[server error]', err.message);
+    console.error('[server error]', redactSecrets(err.message));
   }
   res.status(status).json({
     error: status === 403 && err.message?.includes('CORS')
       ? 'Origin not allowed by CORS'
       : status >= 500
         ? 'Internal server error'
-        : err.message || 'Request failed'
+        : redactSecrets(err.message) || 'Request failed'
   });
 }
 

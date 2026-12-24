@@ -85,7 +85,32 @@ function matchTrustedDomain(urlString, registry) {
   }
 }
 
+function isSafePublicHttpsUrl(urlString) {
+  try {
+    const parsed = new URL(urlString);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const h = parsed.hostname.toLowerCase();
+    if (
+      h === 'localhost' ||
+      h === '127.0.0.1' ||
+      h === '::1' ||
+      h.startsWith('10.') ||
+      h.startsWith('192.168.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+      h.endsWith('.local')
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function verifyUrlOpens(url) {
+  if (!isSafePublicHttpsUrl(url)) {
+    return { opens: false, status: 0 };
+  }
   try {
     const headRes = await fetch(url, {
       method: 'HEAD',

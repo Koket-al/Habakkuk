@@ -237,8 +237,11 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
   assert.equal(isAllowedOrigin('http://localhost:5173'), true);
   assert.equal(isAllowedOrigin('https://attacker-site.example'), false);
 
-  const cleaned = sanitizeNoSql({ $ne: 1, ok: 'yes', nested: { 'a.b': 2, safe: 'ok' } });
+  const cleaned = sanitizeNoSql(
+    JSON.parse('{"$ne":1,"__proto__":{"polluted":true},"constructor":1,"ok":"yes","nested":{"a.b":2,"prototype":3,"safe":"ok"}}')
+  );
   assert.deepEqual(cleaned, { ok: 'yes', nested: { safe: 'ok' } });
+  assert.equal({}.polluted, undefined);
 
   const { server, baseUrl } = await startTestServer();
   try {
@@ -321,13 +324,46 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
     });
     assert.equal(missingJob.status, 404);
 
-    // Format Google JSON 503 error cleanly
+    // Format Google JSON 503 error cleanly & redact query/bearer secrets
     const formatted503 = formatAiErrorMessage(
       new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'),
       'gemini-3.8-flash'
     );
     assert.match(formatted503, /gemini-3\.8-flash · HTTP 503/);
     assert.match(formatted503, /high demand/);
+
+    const redacted = formatAiErrorMessage(new Error('Failed calling https://x.test?key=SECRET123 Bearer TOPSECRET'));
+    assert.doesNotMatch(redacted, /SECRET123|TOPSECRET/);
+
+    // Reject javascript: XSS links on import & oversized inputs on AI/passage routes
+    const xssImport = await fetch(`${baseUrl}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
+      body: JSON.stringify({
+        schemaVersion: '1.0',
+        data: {
+          backgrounds: [
+            {
+              bookId: 'GAL',
+              bookName: 'Galatians',
+              report: {},
+              sources: [{ title: 'Bad', url: 'javascript:alert(1)' }]
+            }
+          ]
+        }
+      })
+    });
+    assert.equal(xssImport.status, 400);
+
+    const longAsk = await fetch(`${baseUrl}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkA },
+      body: JSON.stringify({ question: 'x'.repeat(2100) })
+    });
+    assert.equal(longAsk.status, 400);
+
+    const longRef = await fetch(`${baseUrl}/api/passage?ref=${'a'.repeat(210)}`);
+    assert.equal(longRef.status, 400);
   } finally {
     await new Promise((r) => server.close(r));
   }

@@ -59,7 +59,9 @@ function isTransientNetworkError(err) {
 }
 
 export function formatAiErrorMessage(err, modelName = '') {
-  const raw = String(err?.message || 'AI generation failed');
+  const raw = String(err?.message || 'AI generation failed')
+    .replace(/([?&](?:key|apiKey|token)=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
   try {
     const parsed = JSON.parse(raw);
     if (parsed?.error?.message) {
