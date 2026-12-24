@@ -166,12 +166,8 @@ export default function Navbar() {
               src="/habakkuk-logo.png"
               alt="Habakkuk Bible logo"
               style={{
-                height: '32px',
+                height: '34px',
                 width: 'auto',
-                background: '#ffffff',
-                border: '2px solid var(--ink-black)',
-                boxShadow: '2px 2px 0 var(--ink-black)',
-                padding: '3px 5px',
                 display: 'block'
               }}
             />
