@@ -186,7 +186,7 @@ export default function IbsAnalysisPage() {
               </h1>
             </div>
             <div className="mono" style={{ fontSize: '0.88rem', fontWeight: 700 }}>
-              Status: {job.status.toUpperCase()} ({job.completedChunks}/{job.totalChunks} sections)
+              Status: {job.status === 'paused_rate_limit' ? 'PAUSED (LIMIT / DEMAND)' : job.status.toUpperCase()} ({job.completedChunks}/{job.totalChunks} sections)
             </div>
           </div>
         </section>
@@ -208,7 +208,7 @@ export default function IbsAnalysisPage() {
         <div className="nb-alert nb-alert-error">
           <AlertTriangle size={20} />
           <div>
-            <strong>Analysis paused ({job.status}):</strong> {job.errorMessage}
+            <strong>{job.status === 'paused_rate_limit' ? 'Analysis paused:' : 'Analysis paused (error):'}</strong> {job.errorMessage}
             <div style={{ marginTop: '6px', fontSize: '0.85rem' }}>
               {job.completedChunks} of {job.totalChunks} sections are safely saved. Click <strong>Resume Analysis</strong> above to continue from the next unfinished section.
             </div>

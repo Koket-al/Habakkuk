@@ -38,7 +38,9 @@ function isModelUnavailableError(err) {
   return (
     status === 404 ||
     status === 503 ||
+    msg.includes('503') ||
     msg.includes('not found') ||
+    msg.includes('high demand') ||
     msg.includes('overloaded') ||
     msg.includes('unavailable')
   );
@@ -54,6 +56,20 @@ function isTransientNetworkError(err) {
     code === 'ECONNRESET' ||
     code === 'EAI_AGAIN'
   );
+}
+
+export function formatAiErrorMessage(err, modelName = '') {
+  const raw = String(err?.message || 'AI generation failed');
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.error?.message) {
+      const code = parsed.error.code || err?.status || '';
+      return `Gemini API (${modelName || 'model'}${code ? ` · HTTP ${code}` : ''}): ${parsed.error.message}`;
+    }
+  } catch {
+    // Non-JSON error message
+  }
+  return raw;
 }
 
 async function callGeminiOnce({ model, systemPrompt, userPrompt, jsonSchema }) {
@@ -72,11 +88,11 @@ async function callGeminiOnce({ model, systemPrompt, userPrompt, jsonSchema }) {
       });
       return response.text || '';
     } catch (err) {
-      if (isTransientNetworkError(err) && attempt < 2) {
-        await new Promise((r) => setTimeout(r, 1500));
+      if ((isTransientNetworkError(err) || isModelUnavailableError(err)) && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 2000));
         continue;
       }
-      if (isTransientNetworkError(err)) {
+      if (isTransientNetworkError(err) || isModelUnavailableError(err)) {
         err.retryable = true;
       }
       throw err;
@@ -104,17 +120,19 @@ export async function generateStructuredAi({
   preferAnalysisModel = false
 }) {
   const primaryModel = preferAnalysisModel ? env.geminiModelAnalysis : env.geminiModelChat;
-  const fallbackModel = env.geminiModelChat;
-
-  const modelsToTry =
-    preferAnalysisModel && fallbackModel && fallbackModel !== primaryModel
-      ? [primaryModel, fallbackModel]
-      : [primaryModel];
+  const rawChain = [
+    primaryModel,
+    env.geminiModelChat,
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-3.1-flash-lite'
+  ].filter(Boolean);
+  const modelsToTry = Array.from(new Set(rawChain));
 
   let lastErr = null;
   for (let mIdx = 0; mIdx < modelsToTry.length; mIdx += 1) {
     const model = modelsToTry[mIdx];
-    const fallbackUsed = mIdx > 0;
+    const fallbackUsed = model !== primaryModel;
 
     // Check daily quota right before calling Gemini
     const quota = await consumeDailyQuota('ai');
@@ -181,7 +199,7 @@ export async function generateStructuredAi({
       };
     } catch (err) {
       lastErr = err;
-      if ((isRateLimitOrQuotaError(err) || isModelUnavailableError(err)) && mIdx < modelsToTry.length - 1) {
+      if ((isRateLimitOrQuotaError(err) || isModelUnavailableError(err) || isTransientNetworkError(err)) && mIdx < modelsToTry.length - 1) {
         continue;
       }
       if (isRateLimitOrQuotaError(err)) {
@@ -192,6 +210,15 @@ export async function generateStructuredAi({
         rErr.code = 'GEMINI_RATE_LIMIT';
         rErr.retryable = true;
         throw rErr;
+      }
+      if (isModelUnavailableError(err)) {
+        const uErr = new Error(
+          `${formatAiErrorMessage(err, model)} Saved progress is safe—wait a moment and click Resume.`
+        );
+        uErr.status = 503;
+        uErr.code = 'GEMINI_UNAVAILABLE';
+        uErr.retryable = true;
+        throw uErr;
       }
       throw err;
     }

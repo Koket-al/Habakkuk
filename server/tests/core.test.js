@@ -22,6 +22,7 @@ import {
 } from '../src/services/goldenRulePrompts.js';
 import { previewAnalysisRequest } from '../src/services/ibsAnalysisService.js';
 import { isAllowedOrigin, sanitizeNoSql } from '../src/middleware/security.js';
+import { formatAiErrorMessage } from '../src/services/aiProvider.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_ROOT = path.resolve(__dirname, '..');
@@ -319,6 +320,14 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
       headers: { 'X-Workspace-Key': wkA }
     });
     assert.equal(missingJob.status, 404);
+
+    // Format Google JSON 503 error cleanly
+    const formatted503 = formatAiErrorMessage(
+      new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'),
+      'gemini-3.8-flash'
+    );
+    assert.match(formatted503, /gemini-3\.8-flash · HTTP 503/);
+    assert.match(formatted503, /high demand/);
   } finally {
     await new Promise((r) => server.close(r));
   }
