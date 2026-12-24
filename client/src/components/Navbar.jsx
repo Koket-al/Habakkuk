@@ -190,17 +190,16 @@ export default function Navbar() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '24px',
+                gap: '12px',
                 flexWrap: 'wrap',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                color: 'var(--cream-warm)'
+                fontWeight: 800,
+                fontSize: '0.88rem'
               }}
             >
-              <a href="#golden-rule" style={{ textDecoration: 'none' }}>Study-first rule</a>
-              <a href="#modes" style={{ textDecoration: 'none' }}>Three modes</a>
-              <a href="#method" style={{ textDecoration: 'none' }}>OIA method</a>
-              <a href="#sources" style={{ textDecoration: 'none' }}>KJV &amp; sources</a>
+              <a href="#golden-rule" className="landing-nav-link nav-box-1">Study-first rule</a>
+              <a href="#modes" className="landing-nav-link nav-box-2">Three modes</a>
+              <a href="#method" className="landing-nav-link nav-box-3">OIA method</a>
+              <a href="#sources" className="landing-nav-link nav-box-4">KJV &amp; sources</a>
               <Link
                 to="/dashboard"
                 className="nb-btn nb-btn-sand nb-btn-sm"
