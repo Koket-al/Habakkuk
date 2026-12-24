@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Build outputs
+client/dist/
+dist/
+
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+client/.env
+client/.env.*
+!client/.env.example
+
+# Raw temporary downloads / local db test data
+tmp/
+.tmp/
+scratch/
+*.zip
+*.tar.gz
+.DS_Store
+logs/
+*.log
+
