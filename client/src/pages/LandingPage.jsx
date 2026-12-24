@@ -143,36 +143,32 @@ export default function LandingPage() {
       <section id="method" aria-label="Inductive method and research integrity">
         <div className="landing-banner">
           <span className="landing-banner-tag">OIA Method</span>
-          <div style={{ fontWeight: 800, fontSize: '1.35rem', letterSpacing: '-0.02em' }}>
-            Every verse counted by code, never guessed by AI
+          <div style={{ fontWeight: 800, fontSize: '1.28rem', letterSpacing: '-0.02em' }}>
+            Code counts. Scripture leads.
           </div>
-          <div style={{ fontSize: '0.92rem', opacity: 0.95, borderLeft: '2px solid rgba(251,245,221,0.35)', paddingLeft: '16px' }}>
-            Deterministic word counts, repeated phrases, and Textus Receptus word studies feed the AI—never memory.
+          <div style={{ fontSize: '0.88rem', opacity: 0.95, borderLeft: '2px solid rgba(251,245,221,0.35)', paddingLeft: '16px' }}>
+            Word counts and Textus Receptus lookups come from bundled data—never AI memory.
           </div>
         </div>
 
         <div className="landing-split-grid">
           <div className="landing-split-green">
-            <div className="landing-split-kicker">1 · Independent Study First</div>
+            <div className="landing-split-kicker">1 · Study First</div>
             <h2 className="landing-split-title">
-              Your observations stay strictly yours until you ask for analysis or comparison
+              Read KJV &amp; keep your own notes before AI analysis
             </h2>
-            <p style={{ margin: 0, fontSize: '0.92rem', opacity: 0.95 }}>
-              Open any book for historical background, read KJV passages with autosaved notes, ask
-              targeted questions anytime, and trigger a structured Observation–Interpretation–Application
-              study only on the exact verses you specify.
+            <p style={{ margin: 0, fontSize: '0.88rem', opacity: 0.95 }}>
+              Book background, direct Q&amp;A, and exact-range OIA reports stay strictly separate.
             </p>
           </div>
 
           <div className="landing-split-sand">
-            <div className="landing-split-kicker">2 · Verified Sources &amp; Cross-References</div>
+            <div className="landing-split-kicker">2 · Verified Scholarship</div>
             <h2 className="landing-split-title">
-              Zero invented URLs, zero misquoted verses, and honest scholarly disagreements
+              Trusted sources &amp; verbatim 66-book KJV text
             </h2>
-            <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--indigo-deep)' }}>
-              External research runs through your editable trusted-source registry via Tavily, verified
-              by ID (S1, S2…) on the server. Bible references are validated against bundled KJV data and
-              inserted verbatim.
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--indigo-deep)' }}>
+              Tavily queries only your trusted-source registry (S1–Sn) and every verse is inserted verbatim.
             </p>
           </div>
         </div>
