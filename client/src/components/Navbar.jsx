@@ -156,12 +156,25 @@ export default function Navbar() {
               textDecoration: 'none',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
               fontWeight: 800,
               fontSize: '1.35rem',
               letterSpacing: '-0.03em'
             }}
           >
+            <img
+              src="/habakkuk-logo.png"
+              alt="Habakkuk Bible logo"
+              style={{
+                height: '32px',
+                width: 'auto',
+                background: '#ffffff',
+                border: '2px solid var(--ink-black)',
+                boxShadow: '2px 2px 0 var(--ink-black)',
+                padding: '3px 5px',
+                display: 'block'
+              }}
+            />
             <span style={{ color: 'var(--cream-warm)' }}>Habakkuk</span>
             <span
               className="nb-pill"
