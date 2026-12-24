@@ -3,9 +3,13 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   BarChart3,
   BookOpen,
+  BookText,
   CheckCircle2,
+  ChevronDown,
   Compass,
+  FileText,
   GitCompare,
+  History,
   Languages,
   Loader2,
   MessageSquare,
@@ -70,6 +74,26 @@ export default function StudyWorkspacePage() {
   const [ibsLoading, setIbsLoading] = useState(false);
   const [ibsError, setIbsError] = useState('');
   const [pastAnalyses, setPastAnalyses] = useState([]);
+  const [reportsMenuOpen, setReportsMenuOpen] = useState(false);
+  const reportsMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!reportsMenuOpen) return undefined;
+    function onDocClick(e) {
+      if (reportsMenuRef.current && !reportsMenuRef.current.contains(e.target)) {
+        setReportsMenuOpen(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') setReportsMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [reportsMenuOpen]);
 
   const activeBook = books.find((b) => b.id === selectedBookId) || null;
 
@@ -468,10 +492,91 @@ export default function StudyWorkspacePage() {
               Look up KJV
             </button>
           </form>
+        </div>
 
-          <Link to={`/background/${selectedBookId}`} className="nb-btn nb-btn-sand">
-            <Compass size={16} /> Book Background (Mode A)
+        {/* Direct Page Navigation Buttons (History, Background, IBS Analysis Reports) */}
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Link to={`/background/${selectedBookId}`} className="nb-btn nb-btn-sm nb-btn-sand">
+            <Compass size={15} /> Book Background (Mode A)
           </Link>
+
+          <Link to={`/read/${selectedBookId}`} className="nb-btn nb-btn-sm">
+            <BookText size={15} /> Open in Bible Reader
+          </Link>
+
+          <Link to="/history" className="nb-btn nb-btn-sm">
+            <History size={15} /> Study History
+          </Link>
+
+          {pastAnalyses.length === 1 ? (
+            <Link
+              to={`/analysis/${pastAnalyses[0]._id}`}
+              className="nb-btn nb-btn-sm nb-btn-primary"
+              title={`Open IBS report for ${pastAnalyses[0].normalizedRef}`}
+            >
+              <FileText size={15} /> IBS Analysis Reports (1)
+            </Link>
+          ) : pastAnalyses.length > 1 ? (
+            <div ref={reportsMenuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="nb-btn nb-btn-sm nb-btn-primary"
+                onClick={() => setReportsMenuOpen((v) => !v)}
+                aria-expanded={reportsMenuOpen}
+              >
+                <FileText size={15} /> IBS Analysis Reports ({pastAnalyses.length}) <ChevronDown size={13} />
+              </button>
+
+              {reportsMenuOpen && (
+                <div
+                  className="nb-card"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    top: 'calc(100% + 6px)',
+                    minWidth: '290px',
+                    maxWidth: 'calc(100vw - 32px)',
+                    zIndex: 55,
+                    padding: '10px',
+                    display: 'grid',
+                    gap: '6px'
+                  }}
+                >
+                  <div className="nb-label" style={{ margin: 0 }}>
+                    Open IBS Report Page
+                  </div>
+                  <div style={{ display: 'grid', gap: '6px', maxHeight: '240px', overflowY: 'auto' }}>
+                    {pastAnalyses.map((a) => (
+                      <Link
+                        key={a._id}
+                        to={`/analysis/${a._id}`}
+                        className="nb-btn nb-btn-sm"
+                        style={{ justifyContent: 'space-between' }}
+                        onClick={() => setReportsMenuOpen(false)}
+                      >
+                        <span>{a.normalizedRef}</span>
+                        <span className="mono" style={{ fontSize: '0.7rem' }}>
+                          {a.status} →
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                  <Link
+                    to="/history#ibs-reports"
+                    className="mono"
+                    style={{ fontSize: '0.74rem', fontWeight: 700, paddingTop: '4px', borderTop: '1.5px solid var(--ink-black)' }}
+                    onClick={() => setReportsMenuOpen(false)}
+                  >
+                    Manage all in History →
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : (
+            <Link to="/history#ibs-reports" className="nb-btn nb-btn-sm">
+              <FileText size={15} /> IBS Analysis Reports (0)
+            </Link>
+          )}
         </div>
 
         {chapterButtons.length > 1 && (

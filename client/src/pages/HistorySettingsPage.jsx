@@ -539,7 +539,7 @@ export default function HistorySettingsPage() {
             )}
           </div>
 
-          <div className="nb-card">
+          <div className="nb-card" id="ibs-reports">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
               IBS Analysis Reports ({history.analyses?.length || 0})
             </h2>
