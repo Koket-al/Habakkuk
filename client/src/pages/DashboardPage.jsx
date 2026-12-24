@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -8,7 +8,8 @@ import {
   Play,
   RefreshCw,
   Search,
-  ShieldCheck
+  ShieldCheck,
+  Trash2
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
@@ -22,53 +23,92 @@ export default function DashboardPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    let active = true;
+  const loadSummary = useCallback(async () => {
     setLoading(true);
     setError('');
-    apiRequest('/api/workspace', {}, { onWakeup: setWakingUp })
-      .then((data) => {
-        if (active) setSummary(data);
-      })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [workspaceKey, setWakingUp]);
+    try {
+      const data = await apiRequest('/api/workspace', {}, { onWakeup: setWakingUp });
+      setSummary(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [setWakingUp]);
 
+  useEffect(() => {
+    loadSummary();
+  }, [workspaceKey, loadSummary]);
+
+  const studyingBookIds = summary?.workspace?.studyingBooks || [];
   const activeBookId = summary?.workspace?.activeBookId;
   const activeBook = books.find((b) => b.id === activeBookId) || null;
+  const studyingBookList = studyingBookIds
+    .map((id) => books.find((b) => b.id === id))
+    .filter(Boolean);
 
   const filteredBooks = books.filter((b) => {
     if (testamentFilter !== 'ALL' && b.testament !== testamentFilter) return false;
     if (searchTerm.trim()) {
-      return b.name.toLowerCase().includes(searchTerm.trim().toLowerCase());
+      const q = searchTerm.trim().toLowerCase();
+      return b.name.toLowerCase().includes(q) || b.id.toLowerCase().includes(q);
     }
     return true;
   });
 
-  async function handleSelectBook(book, destination) {
-    try {
-      await apiRequest(
-        '/api/workspace',
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ activeBookId: book.id })
-        },
-        { onWakeup: setWakingUp }
-      );
-    } catch {
-      // Allow navigation even if workspace patch hits transient offline state
-    }
+  function handleSelectBook(book, destination) {
     if (destination === 'background') {
       navigate(`/background/${book.id}`);
     } else {
       navigate(`/study/${book.id}`);
+    }
+  }
+
+  async function handleRemoveStudyingBook(bookId) {
+    setError('');
+    try {
+      await apiRequest(
+        '/api/workspace',
+        { method: 'PATCH', body: JSON.stringify({ removeStudyingBook: bookId }) },
+        { onWakeup: setWakingUp }
+      );
+      await loadSummary();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteBackground(bookId) {
+    setError('');
+    try {
+      await apiRequest(`/api/background/${encodeURIComponent(bookId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      await loadSummary();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteAnalysis(id) {
+    setError('');
+    try {
+      await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      await loadSummary();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteNote(referenceKey) {
+    setError('');
+    try {
+      await apiRequest(
+        `/api/notes?referenceKey=${encodeURIComponent(referenceKey)}`,
+        { method: 'DELETE' },
+        { onWakeup: setWakingUp }
+      );
+      await loadSummary();
+    } catch (err) {
+      setError(err.message);
     }
   }
 
@@ -94,7 +134,7 @@ export default function DashboardPage() {
             autosaved notes, ask targeted questions, and run comprehensive IBS analysis only on the
             exact verses you select.
           </p>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
             {activeBook ? (
               <>
                 <Link to={`/study/${activeBook.id}`} className="nb-btn nb-btn-primary">
@@ -108,6 +148,38 @@ export default function DashboardPage() {
               <Link to="/study" className="nb-btn nb-btn-primary">
                 <BookOpen size={16} /> Open Study Workspace
               </Link>
+            )}
+          </div>
+
+          <div style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '12px' }}>
+            <div className="nb-label" style={{ marginBottom: '6px' }}>Saved in Your Studying Space</div>
+            {studyingBookList.length > 0 ? (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {studyingBookList.map((sb) => (
+                  <div key={sb.id} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    <Link
+                      to={`/study/${sb.id}`}
+                      className={`nb-btn nb-btn-sm ${activeBookId === sb.id ? 'nb-btn-green' : ''}`}
+                    >
+                      {sb.name}
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      style={{ marginLeft: '-2px', padding: '5px 8px' }}
+                      title={`Remove ${sb.name} from studying space`}
+                      aria-label={`Remove ${sb.name} from studying space`}
+                      onClick={() => handleRemoveStudyingBook(sb.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--indigo-deep)' }}>
+                No books saved to your studying space yet. Open any book below and choose Save when prompted.
+              </p>
             )}
           </div>
         </div>
@@ -189,15 +261,25 @@ export default function DashboardPage() {
             {summary.savedBooks?.length > 0 ? (
               <div style={{ display: 'grid', gap: '6px' }}>
                 {summary.savedBooks.slice(0, 5).map((b) => (
-                  <Link
-                    key={b.bookId}
-                    to={`/background/${b.bookId}`}
-                    className="nb-btn nb-btn-sm"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{b.bookName}</span>
-                    <span className="mono" style={{ fontSize: '0.74rem' }}>Read intro →</span>
-                  </Link>
+                  <div key={b.bookId} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/background/${b.bookId}`}
+                      className="nb-btn nb-btn-sm"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{b.bookName}</span>
+                      <span className="mono" style={{ fontSize: '0.74rem' }}>Read intro →</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete saved background for ${b.bookName}`}
+                      aria-label={`Delete saved background for ${b.bookName}`}
+                      onClick={() => handleDeleteBackground(b.bookId)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -215,17 +297,27 @@ export default function DashboardPage() {
             {summary.recentAnalyses?.length > 0 ? (
               <div style={{ display: 'grid', gap: '6px' }}>
                 {summary.recentAnalyses.slice(0, 5).map((a) => (
-                  <Link
-                    key={a._id}
-                    to={`/analysis/${a._id}`}
-                    className="nb-btn nb-btn-sm"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{a.normalizedRef}</span>
-                    <span className="nb-pill" style={{ fontSize: '0.68rem' }}>
-                      {a.status}
-                    </span>
-                  </Link>
+                  <div key={a._id} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/analysis/${a._id}`}
+                      className="nb-btn nb-btn-sm"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{a.normalizedRef}</span>
+                      <span className="nb-pill" style={{ fontSize: '0.68rem' }}>
+                        {a.status}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete IBS report ${a.normalizedRef}`}
+                      aria-label={`Delete IBS report ${a.normalizedRef}`}
+                      onClick={() => handleDeleteAnalysis(a._id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -243,15 +335,25 @@ export default function DashboardPage() {
             {summary.notes?.length > 0 ? (
               <div style={{ display: 'grid', gap: '6px' }}>
                 {summary.notes.slice(0, 4).map((n) => (
-                  <Link
-                    key={n.referenceKey}
-                    to={`/study/${n.bookId}?ref=${encodeURIComponent(n.normalizedRef)}`}
-                    className="nb-btn nb-btn-sm nb-btn-sand"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{n.normalizedRef}</span>
-                    <FileText size={14} />
-                  </Link>
+                  <div key={n.referenceKey} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/study/${n.bookId}?ref=${encodeURIComponent(n.normalizedRef)}`}
+                      className="nb-btn nb-btn-sm nb-btn-sand"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{n.normalizedRef}</span>
+                      <FileText size={14} />
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete study note for ${n.normalizedRef}`}
+                      aria-label={`Delete study note for ${n.normalizedRef}`}
+                      onClick={() => handleDeleteNote(n.referenceKey)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -321,7 +423,9 @@ export default function DashboardPage() {
               key={book.id}
               style={{
                 border: '2px solid var(--ink-black)',
-                background: activeBookId === book.id ? 'var(--peach-warm)' : 'var(--cream-warm)',
+                background: studyingBookIds.includes(book.id) || activeBookId === book.id
+                  ? 'var(--peach-warm)'
+                  : 'var(--cream-warm)',
                 padding: '12px 14px',
                 display: 'grid',
                 gap: '10px'

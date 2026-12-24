@@ -4,6 +4,7 @@ const WorkspaceSchema = new mongoose.Schema(
   {
     workspaceKey: { type: String, required: true, unique: true, index: true },
     activeBookId: { type: String, default: null },
+    studyingBooks: { type: [String], default: [] },
     completedPassages: [
       {
         referenceKey: String,

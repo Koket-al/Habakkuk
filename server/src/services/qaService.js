@@ -288,3 +288,16 @@ Answer directly and thoroughly (Mode B Q&A only; NEVER turn this into a full IBS
   return nextSession;
 }
 
+export async function deleteQaSession(workspaceKey, sessionId) {
+  if (memoryQaSessions.has(sessionId)) {
+    const found = memoryQaSessions.get(sessionId);
+    if (found.workspaceKey !== workspaceKey) return false;
+    return memoryQaSessions.delete(sessionId);
+  }
+  if (getDatabaseHealth().connected && mongoose.isValidObjectId(sessionId)) {
+    const res = await QaSession.deleteOne({ _id: sessionId, workspaceKey });
+    return res.deletedCount > 0;
+  }
+  return false;
+}
+

@@ -11,13 +11,15 @@ import {
   MessageSquare,
   Play,
   Save,
-  Sparkles
+  Sparkles,
+  Trash2
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
 import KjvVerseBlock from '../components/KjvVerseBlock.jsx';
 import TextAnalysisPanel from '../components/TextAnalysisPanel.jsx';
 import SourceList from '../components/SourceList.jsx';
+import SaveBookPrompt from '../components/SaveBookPrompt.jsx';
 
 export default function StudyWorkspacePage() {
   const { bookId: paramBookId } = useParams();
@@ -87,6 +89,7 @@ export default function StudyWorkspacePage() {
     try {
       const res = await apiRequest(`/api/notes?bookId=${encodeURIComponent(bId)}`, {}, { onWakeup: setWakingUp });
       const match = (res.notes || []).find((n) => n.referenceKey === normalizedRef);
+      skipNextAutosave.current = true;
       if (match) {
         setNoteFields({
           userObservations: match.userObservations || '',
@@ -291,6 +294,75 @@ export default function StudyWorkspacePage() {
     }
   }
 
+  function handleDeleteTextAnalysisItem({ scope, chapterIdx, key }) {
+    setTextAnalysis((prev) => {
+      if (!prev) return prev;
+      const next = structuredClone(prev);
+      const targetSubset = chapterIdx >= 0 && next.perChapter?.[chapterIdx]
+        ? next.perChapter[chapterIdx]
+        : next.wholeRange;
+      if (!targetSubset) return prev;
+      if (scope === 'repeatedPhrase') {
+        targetSubset.repeatedPhrases = (targetSubset.repeatedPhrases || []).filter((p) => p.phrase !== key);
+      } else if (scope === 'rankedKeyword') {
+        targetSubset.rankedKeywords = (targetSubset.rankedKeywords || []).filter((w) => w.word !== key);
+        targetSubset.allWords = (targetSubset.allWords || []).filter((w) => w.word !== key);
+      } else if (scope === 'relatedForm') {
+        targetSubset.relatedForms = (targetSubset.relatedForms || []).filter((f) => f.family !== key);
+      }
+      return next;
+    });
+  }
+
+  async function handleDeleteCurrentNote() {
+    if (!passage?.normalizedRef) return;
+    if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    skipNextAutosave.current = true;
+    try {
+      await apiRequest(
+        `/api/notes?referenceKey=${encodeURIComponent(passage.normalizedRef)}`,
+        { method: 'DELETE' },
+        { onWakeup: setWakingUp }
+      );
+    } catch (err) {
+      if (err.status !== 404) {
+        setPassageError(err.message);
+        return;
+      }
+    }
+    setNoteFields({
+      userObservations: '',
+      userInterpretation: '',
+      userApplication: '',
+      userNotes: '',
+      status: 'studying'
+    });
+    setCompareResult(null);
+    setSaveState('idle');
+  }
+
+  async function handleDeleteQaSession(sessionId) {
+    setQaError('');
+    try {
+      await apiRequest(`/api/ask/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      if (currentSession?._id === sessionId) setCurrentSession(null);
+      await refreshQaAndAnalyses();
+    } catch (err) {
+      setQaError(err.message);
+    }
+  }
+
+  async function handleDeleteAnalysisJob(jobId) {
+    setIbsError('');
+    try {
+      await apiRequest(`/api/analyses/${encodeURIComponent(jobId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      if (ibsJob?.jobId === jobId || ibsJob?._id === jobId) setIbsJob(null);
+      await refreshQaAndAnalyses();
+    } catch (err) {
+      setIbsError(err.message);
+    }
+  }
+
   async function handlePreviewIbs() {
     setIbsError('');
     setIbsPreview(null);
@@ -437,6 +509,8 @@ export default function StudyWorkspacePage() {
         </div>
       )}
 
+      <SaveBookPrompt bookId={selectedBookId} bookName={activeBook?.name || selectedBookId} />
+
       {/* Mode Switcher Tabs */}
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
         <button
@@ -494,7 +568,9 @@ export default function StudyWorkspacePage() {
               </div>
             )}
 
-            {showTextEngine && textAnalysis && <TextAnalysisPanel analysis={textAnalysis} />}
+            {showTextEngine && textAnalysis && (
+              <TextAnalysisPanel analysis={textAnalysis} onDeleteItem={handleDeleteTextAnalysisItem} />
+            )}
 
             {showLanguages && passage?.stepWords && (
               <div className="nb-card">
@@ -586,7 +662,19 @@ export default function StudyWorkspacePage() {
             </div>
 
             <div>
-              <label className="nb-label" htmlFor="obs-notes">1. My Observations (What does the text say?)</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label className="nb-label" style={{ margin: 0 }} htmlFor="obs-notes">1. My Observations (What does the text say?)</label>
+                {noteFields.userObservations && (
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ padding: '2px 7px', fontSize: '0.72rem' }}
+                    onClick={() => setNoteFields((f) => ({ ...f, userObservations: '' }))}
+                  >
+                    <Trash2 size={11} /> Clear
+                  </button>
+                )}
+              </div>
               <textarea
                 id="obs-notes"
                 className="nb-textarea"
@@ -598,7 +686,19 @@ export default function StudyWorkspacePage() {
             </div>
 
             <div>
-              <label className="nb-label" htmlFor="interp-notes">2. My Interpretation (What did it mean?)</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label className="nb-label" style={{ margin: 0 }} htmlFor="interp-notes">2. My Interpretation (What did it mean?)</label>
+                {noteFields.userInterpretation && (
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ padding: '2px 7px', fontSize: '0.72rem' }}
+                    onClick={() => setNoteFields((f) => ({ ...f, userInterpretation: '' }))}
+                  >
+                    <Trash2 size={11} /> Clear
+                  </button>
+                )}
+              </div>
               <textarea
                 id="interp-notes"
                 className="nb-textarea"
@@ -610,7 +710,19 @@ export default function StudyWorkspacePage() {
             </div>
 
             <div>
-              <label className="nb-label" htmlFor="app-notes">3. My Application (How does it apply?)</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                <label className="nb-label" style={{ margin: 0 }} htmlFor="app-notes">3. My Application (How does it apply?)</label>
+                {noteFields.userApplication && (
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ padding: '2px 7px', fontSize: '0.72rem' }}
+                    onClick={() => setNoteFields((f) => ({ ...f, userApplication: '' }))}
+                  >
+                    <Trash2 size={11} /> Clear
+                  </button>
+                )}
+              </div>
               <textarea
                 id="app-notes"
                 className="nb-textarea"
@@ -634,6 +746,16 @@ export default function StudyWorkspacePage() {
               </label>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {passage?.normalizedRef && (
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    onClick={handleDeleteCurrentNote}
+                    title="Delete saved notes for this passage"
+                  >
+                    <Trash2 size={14} /> Delete Note
+                  </button>
+                )}
                 <button
                   type="button"
                   className="nb-btn nb-btn-sm"
@@ -703,17 +825,28 @@ export default function StudyWorkspacePage() {
             {qaSessions.length > 0 ? (
               <div style={{ display: 'grid', gap: '6px' }}>
                 {qaSessions.map((s) => (
-                  <button
-                    key={s._id}
-                    type="button"
-                    className={`nb-btn nb-btn-sm ${currentSession?._id === s._id ? 'nb-btn-primary' : ''}`}
-                    style={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                    onClick={() => setCurrentSession(s)}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {s.title}
-                    </span>
-                  </button>
+                  <div key={s._id} style={{ display: 'flex', gap: '4px', alignItems: 'stretch' }}>
+                    <button
+                      type="button"
+                      className={`nb-btn nb-btn-sm ${currentSession?._id === s._id ? 'nb-btn-primary' : ''}`}
+                      style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', textAlign: 'left' }}
+                      onClick={() => setCurrentSession(s)}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {s.title}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      style={{ padding: '4px 7px' }}
+                      title={`Delete Q&A thread "${s.title}"`}
+                      aria-label={`Delete Q&A thread ${s.title}`}
+                      onClick={() => handleDeleteQaSession(s._id)}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -943,17 +1076,27 @@ export default function StudyWorkspacePage() {
             {pastAnalyses.length > 0 ? (
               <div style={{ display: 'grid', gap: '8px' }}>
                 {pastAnalyses.map((a) => (
-                  <Link
-                    key={a._id}
-                    to={`/analysis/${a._id}`}
-                    className="nb-btn nb-btn-sm"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{a.normalizedRef} ({a.verseCount} vv)</span>
-                    <span className="mono" style={{ fontSize: '0.74rem' }}>
-                      {a.status} · {a.completedChunks}/{a.totalChunks}
-                    </span>
-                  </Link>
+                  <div key={a._id} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/analysis/${a._id}`}
+                      className="nb-btn nb-btn-sm"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{a.normalizedRef} ({a.verseCount} vv)</span>
+                      <span className="mono" style={{ fontSize: '0.74rem' }}>
+                        {a.status} · {a.completedChunks}/{a.totalChunks}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete IBS report ${a.normalizedRef}`}
+                      aria-label={`Delete IBS report ${a.normalizedRef}`}
+                      onClick={() => handleDeleteAnalysisJob(a._id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (

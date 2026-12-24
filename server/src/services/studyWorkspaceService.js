@@ -22,6 +22,7 @@ function getOrCreateMemWorkspace(workspaceKey) {
     memoryWorkspaces.set(workspaceKey, {
       workspaceKey,
       activeBookId: null,
+      studyingBooks: [],
       completedPassages: [],
       unresolvedQuestions: [],
       discoveries: [],
@@ -86,6 +87,44 @@ export async function updateWorkspaceState(workspaceKey, patch) {
 
   if (getDatabaseHealth().connected) {
     const update = { $set: cleanPatch, $setOnInsert: { workspaceKey } };
+    if (patch.addStudyingBook) {
+      const upper = String(patch.addStudyingBook).toUpperCase();
+      if (!CANON_BY_ID.has(upper)) {
+        const err = new Error(`Invalid book ID: ${patch.addStudyingBook}`);
+        err.status = 400;
+        throw err;
+      }
+      update.$addToSet = { studyingBooks: upper };
+      if (cleanPatch.activeBookId === undefined) {
+        cleanPatch.activeBookId = upper;
+      }
+    }
+    if (patch.removeStudyingBook) {
+      const upper = String(patch.removeStudyingBook).toUpperCase();
+      const doc = await Workspace.findOne({ workspaceKey });
+      if (doc) {
+        doc.studyingBooks = (doc.studyingBooks || []).filter((id) => id !== upper);
+        if (doc.activeBookId === upper) {
+          doc.activeBookId = doc.studyingBooks[0] || null;
+        }
+        await doc.save();
+        return doc.toObject();
+      }
+    }
+    if (patch.deleteQuestionId) {
+      return Workspace.findOneAndUpdate(
+        { workspaceKey },
+        { $pull: { unresolvedQuestions: { id: String(patch.deleteQuestionId) } } },
+        { new: true }
+      ).lean();
+    }
+    if (patch.deleteDiscoveryId) {
+      return Workspace.findOneAndUpdate(
+        { workspaceKey },
+        { $pull: { discoveries: { id: String(patch.deleteDiscoveryId) } } },
+        { new: true }
+      ).lean();
+    }
     if (patch.addCompletedPassage) {
       const p = parseAndLookupPassage(patch.addCompletedPassage);
       if (p.ok) {
@@ -139,6 +178,22 @@ export async function updateWorkspaceState(workspaceKey, patch) {
 
   const ws = getOrCreateMemWorkspace(workspaceKey);
   if (cleanPatch.activeBookId !== undefined) ws.activeBookId = cleanPatch.activeBookId;
+  if (patch.addStudyingBook) {
+    const upper = String(patch.addStudyingBook).toUpperCase();
+    if (!ws.studyingBooks.includes(upper)) ws.studyingBooks.push(upper);
+    ws.activeBookId = upper;
+  }
+  if (patch.removeStudyingBook) {
+    const upper = String(patch.removeStudyingBook).toUpperCase();
+    ws.studyingBooks = ws.studyingBooks.filter((b) => b !== upper);
+    if (ws.activeBookId === upper) ws.activeBookId = ws.studyingBooks[0] || null;
+  }
+  if (patch.deleteQuestionId) {
+    ws.unresolvedQuestions = ws.unresolvedQuestions.filter((q) => q.id !== patch.deleteQuestionId);
+  }
+  if (patch.deleteDiscoveryId) {
+    ws.discoveries = ws.discoveries.filter((d) => d.id !== patch.deleteDiscoveryId);
+  }
   if (patch.addDiscovery) {
     ws.discoveries.push({ id: crypto.randomUUID(), ...patch.addDiscovery, createdAt: new Date().toISOString() });
   }
@@ -191,6 +246,19 @@ export async function upsertStudyNote(workspaceKey, payload) {
   const doc = { ...data, updatedAt: new Date().toISOString() };
   memoryNotes.set(key, doc);
   return doc;
+}
+
+export async function deleteStudyNote(workspaceKey, referenceKey) {
+  const cleanRef = String(referenceKey || '').trim();
+  if (!cleanRef) return false;
+  const parsed = parseAndLookupPassage(cleanRef);
+  const targetKey = parsed.ok ? parsed.normalizedRef : cleanRef;
+
+  if (getDatabaseHealth().connected) {
+    const res = await StudyNote.deleteOne({ workspaceKey, referenceKey: targetKey });
+    return res.deletedCount > 0;
+  }
+  return memoryNotes.delete(`${workspaceKey}:${targetKey}`);
 }
 
 const CompareSchema = z.object({
@@ -337,6 +405,7 @@ export async function exportWorkspaceData(workspaceKey) {
     app: 'Berean Desk IBS Agent',
     data: {
       activeBookId: history.workspace?.activeBookId || null,
+      studyingBooks: history.workspace?.studyingBooks || [],
       completedPassages: history.workspace?.completedPassages || [],
       unresolvedQuestions: history.workspace?.unresolvedQuestions || [],
       discoveries: history.workspace?.discoveries || [],
@@ -352,6 +421,7 @@ const ImportPayloadSchema = z.object({
   schemaVersion: z.string().max(20),
   data: z.object({
     activeBookId: z.string().max(10).nullable().optional(),
+    studyingBooks: z.array(z.string().max(10)).max(66).optional().default([]),
     completedPassages: z.array(z.object({
       referenceKey: z.string().max(150),
       normalizedRef: z.string().max(150),
@@ -461,6 +531,7 @@ export async function importWorkspaceData(workspaceKey, rawJson) {
     {
       $set: {
         activeBookId: d.activeBookId ? d.activeBookId.toUpperCase() : null,
+        studyingBooks: (d.studyingBooks || []).map((id) => id.toUpperCase()).filter((id) => CANON_BY_ID.has(id)),
         completedPassages: d.completedPassages,
         unresolvedQuestions: d.unresolvedQuestions,
         discoveries: d.discoveries

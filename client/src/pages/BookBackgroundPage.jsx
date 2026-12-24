@@ -1,9 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, Compass, Loader2, RefreshCw } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, BookOpen, Compass, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
 import SourceList from '../components/SourceList.jsx';
+import SaveBookPrompt from '../components/SaveBookPrompt.jsx';
 
 const SECTION_LABELS = [
   ['authorAndAuthorship', 'Author & Authorship'],
@@ -21,10 +22,12 @@ const SECTION_LABELS = [
 
 export default function BookBackgroundPage() {
   const { bookId } = useParams();
+  const navigate = useNavigate();
   const { books, setWakingUp } = useWorkspace();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
   const bookInfo = books.find((b) => b.id === String(bookId).toUpperCase());
@@ -68,6 +71,19 @@ export default function BookBackgroundPage() {
     loadBackground(false);
   }, [loadBackground]);
 
+  async function handleDeleteBackground() {
+    if (!bookId) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await apiRequest(`/api/background/${encodeURIComponent(bookId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.message);
+      setDeleting(false);
+    }
+  }
+
   const r = data?.report;
 
   return (
@@ -86,11 +102,22 @@ export default function BookBackgroundPage() {
           <button
             type="button"
             className="nb-btn nb-btn-sm nb-btn-sand"
-            disabled={loading || regenerating}
+            disabled={loading || regenerating || deleting}
             onClick={() => loadBackground(true)}
           >
             <RefreshCw size={14} /> {regenerating ? 'Regenerating...' : 'Regenerate'}
           </button>
+          {data && (
+            <button
+              type="button"
+              className="nb-btn nb-btn-sm"
+              disabled={loading || regenerating || deleting}
+              onClick={handleDeleteBackground}
+              title="Delete saved background from this workspace"
+            >
+              <Trash2 size={14} /> {deleting ? 'Deleting...' : 'Delete'}
+            </button>
+          )}
           <Link to={`/study/${String(bookId).toUpperCase()}`} className="nb-btn nb-btn-sm nb-btn-green">
             <BookOpen size={14} /> Study {bookInfo?.name || bookId} Independently
           </Link>
@@ -105,6 +132,8 @@ export default function BookBackgroundPage() {
           Scripture first.
         </div>
       </div>
+
+      <SaveBookPrompt bookId={bookId} bookName={bookInfo?.name || data?.bookName || bookId} />
 
       {(loading || regenerating) && (
         <div className="nb-card" style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '28px' }}>

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CANON_BY_ID } from '../data/canon.js';
 import { getDatabaseHealth } from '../config/db.js';
-import { BookBackground, Workspace } from '../models/index.js';
+import { BookBackground } from '../models/index.js';
 import { parseAndLookupPassage, loadKjvDataset } from './bibleService.js';
 import { searchTrustedSources, enforceCitationsOnObject } from './researchService.js';
 import { generateStructuredAi } from './aiProvider.js';
@@ -202,6 +202,15 @@ export async function getSavedBookBackground(workspaceKey, bookId) {
   return memoryBackgrounds.get(`${workspaceKey}:${cleanId}`) || null;
 }
 
+export async function deleteBookBackground(workspaceKey, bookId) {
+  const cleanId = String(bookId || '').toUpperCase();
+  if (getDatabaseHealth().connected) {
+    const res = await BookBackground.deleteOne({ workspaceKey, bookId: cleanId });
+    return res.deletedCount > 0;
+  }
+  return memoryBackgrounds.delete(`${workspaceKey}:${cleanId}`);
+}
+
 export async function generateOrLoadBookBackground(workspaceKey, bookId, { regenerate = false } = {}) {
   const cleanId = String(bookId || '').toUpperCase();
   const bookMeta = CANON_BY_ID.get(cleanId);
@@ -216,15 +225,6 @@ export async function generateOrLoadBookBackground(workspaceKey, bookId, { regen
     if (existing) {
       return { ...existing, cached: true };
     }
-  }
-
-  // Update activeBookId in Workspace
-  if (getDatabaseHealth().connected) {
-    await Workspace.findOneAndUpdate(
-      { workspaceKey },
-      { $set: { activeBookId: cleanId }, $setOnInsert: { workspaceKey } },
-      { upsert: true }
-    );
   }
 
   // Load KJV structural metadata (chapters, colophon)

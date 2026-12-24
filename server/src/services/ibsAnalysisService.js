@@ -807,3 +807,114 @@ export async function resumeIncompleteJobsOnBoot() {
   }
 }
 
+export async function deleteAnalysisJob(workspaceKey, jobId) {
+  const idStr = String(jobId || '');
+  if (memoryJobs.has(idStr)) {
+    const found = memoryJobs.get(idStr);
+    if (found.workspaceKey !== workspaceKey) return false;
+    return memoryJobs.delete(idStr);
+  }
+  if (getDatabaseHealth().connected && mongoose.isValidObjectId(idStr)) {
+    const res = await AnalysisJob.deleteOne({ _id: idStr, workspaceKey });
+    return res.deletedCount > 0;
+  }
+  return false;
+}
+
+/**
+ * Remove a specific saved observation, interpretation, application, discovery,
+ * repeated phrase/keyword/form, cross-reference, or lexicon term from a completed IBS report.
+ */
+export async function removeAnalysisItem(workspaceKey, jobId, payload = {}) {
+  const job = await getJobDoc(workspaceKey, jobId);
+  if (!job || !job.finalReport) {
+    const err = new Error('Analysis report not found.');
+    err.status = 404;
+    throw err;
+  }
+
+  const { scope, sectionIndex, field, itemIndex, key } = payload;
+  const report = structuredClone(job.finalReport);
+  const chunks = structuredClone(job.chunks || []);
+
+  if (scope === 'observation' || scope === 'interpretation' || scope === 'application') {
+    const sIdx = Number(sectionIndex);
+    const iIdx = Number(itemIndex);
+    const sec = report.sections?.[sIdx];
+    const arr = sec?.aiResult?.[scope]?.[field];
+    if (!Array.isArray(arr) || !Number.isInteger(iIdx) || iIdx < 0 || iIdx >= arr.length) {
+      const err = new Error('Item not found in report.');
+      err.status = 400;
+      throw err;
+    }
+    arr.splice(iIdx, 1);
+    if (Array.isArray(chunks[sIdx]?.aiResult?.[scope]?.[field])) {
+      chunks[sIdx].aiResult[scope][field].splice(iIdx, 1);
+    }
+  } else if (scope === 'observationNotes') {
+    const sIdx = Number(sectionIndex);
+    if (report.sections?.[sIdx]?.aiResult?.observation) {
+      report.sections[sIdx].aiResult.observation.repeatedWordsAndPhrasesNotes = '';
+    }
+    if (chunks[sIdx]?.aiResult?.observation) {
+      chunks[sIdx].aiResult.observation.repeatedWordsAndPhrasesNotes = '';
+    }
+  } else if (scope === 'discovery') {
+    const sIdx = Number(sectionIndex);
+    const iIdx = Number(itemIndex);
+    const arr = report.sections?.[sIdx]?.aiResult?.additionalDiscoveries;
+    if (!Array.isArray(arr) || !Number.isInteger(iIdx) || iIdx < 0 || iIdx >= arr.length) {
+      const err = new Error('Discovery item not found.');
+      err.status = 400;
+      throw err;
+    }
+    arr.splice(iIdx, 1);
+    if (Array.isArray(chunks[sIdx]?.aiResult?.additionalDiscoveries)) {
+      chunks[sIdx].aiResult.additionalDiscoveries.splice(iIdx, 1);
+    }
+  } else if (scope === 'synthesis') {
+    report.synthesis = null;
+  } else if (scope === 'repeatedPhrase' || scope === 'rankedKeyword' || scope === 'relatedForm') {
+    const ta = report.textAnalysis;
+    if (!ta) {
+      const err = new Error('Text analysis data unavailable.');
+      err.status = 400;
+      throw err;
+    }
+    const chIdx = Number.isInteger(Number(sectionIndex)) ? Number(sectionIndex) : -1;
+    const targetSubset = chIdx >= 0 && ta.perChapter?.[chIdx] ? ta.perChapter[chIdx] : ta.wholeRange;
+    if (scope === 'repeatedPhrase') {
+      targetSubset.repeatedPhrases = (targetSubset.repeatedPhrases || []).filter((p) => p.phrase !== key);
+    } else if (scope === 'rankedKeyword') {
+      targetSubset.rankedKeywords = (targetSubset.rankedKeywords || []).filter((w) => w.word !== key);
+      targetSubset.allWords = (targetSubset.allWords || []).filter((w) => w.word !== key);
+    } else if (scope === 'relatedForm') {
+      targetSubset.relatedForms = (targetSubset.relatedForms || []).filter((f) => f.family !== key);
+    }
+  } else if (scope === 'stepTerm') {
+    report.stepTerms = (report.stepTerms || []).filter((t) => t.strong !== key);
+  } else if (scope === 'crossReference') {
+    report.crossReferences = (report.crossReferences || [])
+      .map((xr) => (xr.sourceRef === field
+        ? { ...xr, references: xr.references.filter((r) => r.ref !== key) }
+        : xr))
+      .filter((xr) => xr.references.length > 0);
+  } else {
+    const err = new Error('Unsupported item scope.');
+    err.status = 400;
+    throw err;
+  }
+
+  job.finalReport = report;
+  job.chunks = chunks;
+  if (getDatabaseHealth().connected && mongoose.isValidObjectId(job._id)) {
+    await AnalysisJob.updateOne(
+      { _id: job._id, workspaceKey },
+      { $set: { finalReport: report, chunks } }
+    );
+  } else {
+    memoryJobs.set(String(job._id), job);
+  }
+  return job;
+}
+

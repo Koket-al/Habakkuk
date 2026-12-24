@@ -8,13 +8,14 @@ import {
   KeyRound,
   Plus,
   RefreshCw,
+  Trash2,
   Upload
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest, isValidUuid } from '../utils/api.js';
 
 export default function HistorySettingsPage() {
-  const { workspaceKey, switchWorkspaceKey, rotateWorkspaceKey, setWakingUp } = useWorkspace();
+  const { workspaceKey, books, switchWorkspaceKey, rotateWorkspaceKey, setWakingUp } = useWorkspace();
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -153,6 +154,82 @@ export default function HistorySettingsPage() {
     await loadHistory();
   }
 
+  async function handleRemoveStudyingBook(bookId) {
+    setError('');
+    try {
+      await apiRequest(
+        '/api/workspace',
+        { method: 'PATCH', body: JSON.stringify({ removeStudyingBook: bookId }) },
+        { onWakeup: setWakingUp }
+      );
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteBackground(bookId) {
+    setError('');
+    try {
+      await apiRequest(`/api/background/${encodeURIComponent(bookId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteAnalysis(id) {
+    setError('');
+    try {
+      await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteNote(referenceKey) {
+    setError('');
+    try {
+      await apiRequest(
+        `/api/notes?referenceKey=${encodeURIComponent(referenceKey)}`,
+        { method: 'DELETE' },
+        { onWakeup: setWakingUp }
+      );
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteQuestion(id) {
+    setError('');
+    try {
+      await apiRequest(
+        '/api/workspace',
+        { method: 'PATCH', body: JSON.stringify({ deleteQuestionId: id }) },
+        { onWakeup: setWakingUp }
+      );
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleDeleteDiscovery(id) {
+    setError('');
+    try {
+      await apiRequest(
+        '/api/workspace',
+        { method: 'PATCH', body: JSON.stringify({ deleteDiscoveryId: id }) },
+        { onWakeup: setWakingUp }
+      );
+      await loadHistory();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <main className="nb-container" style={{ padding: '28px 24px 60px', display: 'grid', gap: '22px' }}>
       <div>
@@ -267,22 +344,89 @@ export default function HistorySettingsPage() {
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
           <div className="nb-card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
+              Studying Space ({history.workspace?.studyingBooks?.length || 0}) &amp; Backgrounds ({history.backgrounds?.length || 0})
+            </h2>
+            {(history.workspace?.studyingBooks?.length || 0) > 0 && (
+              <div style={{ display: 'grid', gap: '6px', marginBottom: '12px' }}>
+                <div className="nb-label">Books Saved in Studying Space</div>
+                {history.workspace.studyingBooks.map((bId) => {
+                  const bk = books.find((b) => b.id === bId);
+                  return (
+                    <div key={bId} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                      <Link to={`/study/${bId}`} className="nb-btn nb-btn-sm nb-btn-green" style={{ flex: 1, justifyContent: 'space-between' }}>
+                        <span>{bk?.name || bId}</span>
+                        <span className="mono" style={{ fontSize: '0.72rem' }}>Studying</span>
+                      </Link>
+                      <button
+                        type="button"
+                        className="nb-btn nb-btn-sm"
+                        title={`Remove ${bk?.name || bId} from studying space`}
+                        aria-label={`Remove ${bk?.name || bId} from studying space`}
+                        onClick={() => handleRemoveStudyingBook(bId)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {(history.backgrounds?.length || 0) > 0 ? (
+              <div style={{ display: 'grid', gap: '6px' }}>
+                <div className="nb-label">Saved Book Backgrounds</div>
+                {history.backgrounds.map((bg) => (
+                  <div key={bg.bookId} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link to={`/background/${bg.bookId}`} className="nb-btn nb-btn-sm" style={{ flex: 1, justifyContent: 'space-between' }}>
+                      <span>{bg.bookName}</span>
+                      <span className="mono" style={{ fontSize: '0.72rem' }}>Background</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete saved background for ${bg.bookName}`}
+                      aria-label={`Delete saved background for ${bg.bookName}`}
+                      onClick={() => handleDeleteBackground(bg.bookId)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              (history.workspace?.studyingBooks?.length || 0) === 0 && (
+                <p style={{ margin: 0, fontSize: '0.88rem' }}>No books or backgrounds saved yet.</p>
+              )
+            )}
+          </div>
+
+          <div className="nb-card">
+            <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
               IBS Analysis Reports ({history.analyses?.length || 0})
             </h2>
             {history.analyses?.length > 0 ? (
               <div style={{ display: 'grid', gap: '8px' }}>
                 {history.analyses.map((a) => (
-                  <Link
-                    key={a._id}
-                    to={`/analysis/${a._id}`}
-                    className="nb-btn nb-btn-sm"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{a.normalizedRef}</span>
-                    <span className="mono" style={{ fontSize: '0.72rem' }}>
-                      {a.status} ({a.completedChunks}/{a.totalChunks})
-                    </span>
-                  </Link>
+                  <div key={a._id} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/analysis/${a._id}`}
+                      className="nb-btn nb-btn-sm"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{a.normalizedRef}</span>
+                      <span className="mono" style={{ fontSize: '0.72rem' }}>
+                        {a.status} ({a.completedChunks}/{a.totalChunks})
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete IBS report ${a.normalizedRef}`}
+                      aria-label={`Delete IBS report ${a.normalizedRef}`}
+                      onClick={() => handleDeleteAnalysis(a._id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -297,15 +441,25 @@ export default function HistorySettingsPage() {
             {history.notes?.length > 0 ? (
               <div style={{ display: 'grid', gap: '8px' }}>
                 {history.notes.map((n) => (
-                  <Link
-                    key={n.referenceKey}
-                    to={`/study/${n.bookId}?ref=${encodeURIComponent(n.normalizedRef)}`}
-                    className="nb-btn nb-btn-sm nb-btn-sand"
-                    style={{ justifyContent: 'space-between' }}
-                  >
-                    <span>{n.normalizedRef}</span>
-                    <span className="mono" style={{ fontSize: '0.72rem' }}>{n.status}</span>
-                  </Link>
+                  <div key={n.referenceKey} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                    <Link
+                      to={`/study/${n.bookId}?ref=${encodeURIComponent(n.normalizedRef)}`}
+                      className="nb-btn nb-btn-sm nb-btn-sand"
+                      style={{ flex: 1, justifyContent: 'space-between' }}
+                    >
+                      <span>{n.normalizedRef}</span>
+                      <span className="mono" style={{ fontSize: '0.72rem' }}>{n.status}</span>
+                    </Link>
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Delete study note ${n.normalizedRef}`}
+                      aria-label={`Delete study note ${n.normalizedRef}`}
+                      onClick={() => handleDeleteNote(n.referenceKey)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -331,24 +485,36 @@ export default function HistorySettingsPage() {
             </form>
             <div style={{ display: 'grid', gap: '6px' }}>
               {(history.workspace?.unresolvedQuestions || []).map((q) => (
-                <label
-                  key={q.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '8px',
-                    fontSize: '0.88rem',
-                    textDecoration: q.resolved ? 'line-through' : 'none',
-                    cursor: 'pointer'
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(q.resolved)}
-                    onChange={() => handleToggleQuestion(q.id)}
-                  />
-                  <span>{q.question}</span>
-                </label>
+                <div key={q.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '8px',
+                      fontSize: '0.88rem',
+                      textDecoration: q.resolved ? 'line-through' : 'none',
+                      cursor: 'pointer',
+                      flex: 1
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(q.resolved)}
+                      onChange={() => handleToggleQuestion(q.id)}
+                    />
+                    <span>{q.question}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ padding: '3px 7px' }}
+                    title="Delete unresolved question"
+                    aria-label="Delete unresolved question"
+                    onClick={() => handleDeleteQuestion(q.id)}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
               ))}
             </div>
           </div>
@@ -369,11 +535,23 @@ export default function HistorySettingsPage() {
                 <Plus size={14} />
               </button>
             </form>
-            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.88rem' }}>
+            <div style={{ display: 'grid', gap: '6px' }}>
               {(history.workspace?.discoveries || []).map((d) => (
-                <li key={d.id} style={{ marginBottom: '4px' }}>{d.note}</li>
+                <div key={d.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '0.88rem' }}>
+                  <span>• {d.note}</span>
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ padding: '3px 7px' }}
+                    title="Delete personal discovery"
+                    aria-label="Delete personal discovery"
+                    onClick={() => handleDeleteDiscovery(d.id)}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         </section>
       )}

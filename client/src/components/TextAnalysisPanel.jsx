@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { BarChart3, Eye, EyeOff } from 'lucide-react';
+import { BarChart3, Eye, EyeOff, Trash2 } from 'lucide-react';
 
-export default function TextAnalysisPanel({ analysis }) {
+export default function TextAnalysisPanel({ analysis, onDeleteItem, deletingKey }) {
   const [chapterIdx, setChapterIdx] = useState(-1); // -1 = whole range
   const [showCommonWords, setShowCommonWords] = useState(false);
 
@@ -90,8 +90,23 @@ export default function TextAnalysisPanel({ analysis }) {
                     ({p.count}×)
                   </span>
                 </div>
-                <div className="mono" style={{ fontSize: '0.76rem' }}>
-                  {p.locations.map((l) => `${l.ref}${l.count > 1 ? ` (${l.count}×)` : ''}`).join(' · ')}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <div className="mono" style={{ fontSize: '0.76rem' }}>
+                    {p.locations.map((l) => `${l.ref}${l.count > 1 ? ` (${l.count}×)` : ''}`).join(' · ')}
+                  </div>
+                  {onDeleteItem && (
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      style={{ padding: '4px 7px' }}
+                      title={`Delete repeated phrase "${p.phrase}"`}
+                      aria-label={`Delete repeated phrase ${p.phrase}`}
+                      disabled={deletingKey === `repeatedPhrase:${chapterIdx}:${p.phrase}`}
+                      onClick={() => onDeleteItem({ scope: 'repeatedPhrase', chapterIdx, key: p.phrase })}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -113,6 +128,7 @@ export default function TextAnalysisPanel({ analysis }) {
                 <th style={{ padding: '7px 10px' }}>Word</th>
                 <th style={{ padding: '7px 10px' }}>Count</th>
                 <th style={{ padding: '7px 10px' }}>Locations</th>
+                {onDeleteItem && <th style={{ padding: '7px 10px', textAlign: 'right' }}>Delete</th>}
               </tr>
             </thead>
             <tbody>
@@ -130,6 +146,21 @@ export default function TextAnalysisPanel({ analysis }) {
                   <td className="mono" style={{ padding: '6px 10px', fontSize: '0.76rem' }}>
                     {w.locations.map((l) => `${l.ref}${l.count > 1 ? ` (${l.count})` : ''}`).join(', ')}
                   </td>
+                  {onDeleteItem && (
+                    <td style={{ padding: '4px 10px', textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        className="nb-btn nb-btn-sm"
+                        style={{ padding: '3px 7px' }}
+                        title={`Delete keyword "${w.word}"`}
+                        aria-label={`Delete keyword ${w.word}`}
+                        disabled={deletingKey === `rankedKeyword:${chapterIdx}:${w.word}`}
+                        onClick={() => onDeleteItem({ scope: 'rankedKeyword', chapterIdx, key: w.word })}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -154,8 +185,23 @@ export default function TextAnalysisPanel({ analysis }) {
                   fontSize: '0.84rem'
                 }}
               >
-                <div style={{ fontWeight: 800 }}>
-                  {fam.family} <span className="mono">({fam.totalCount}×)</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ fontWeight: 800 }}>
+                    {fam.family} <span className="mono">({fam.totalCount}×)</span>
+                  </div>
+                  {onDeleteItem && (
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      style={{ padding: '3px 7px' }}
+                      title={`Delete related forms "${fam.family}"`}
+                      aria-label={`Delete related forms ${fam.family}`}
+                      disabled={deletingKey === `relatedForm:${chapterIdx}:${fam.family}`}
+                      onClick={() => onDeleteItem({ scope: 'relatedForm', chapterIdx, key: fam.family })}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
                 <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--indigo-deep)', marginTop: '3px' }}>
                   {fam.forms.map((f) => `${f.word} (${f.count})`).join(' · ')}

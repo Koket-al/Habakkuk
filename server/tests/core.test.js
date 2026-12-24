@@ -369,3 +369,101 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
   }
 });
 
+test('8. Explicit Studying-Space Opt-In & Workspace/Note Delete Endpoints', async () => {
+  const { server, baseUrl } = await startTestServer();
+  const wk = crypto.randomUUID();
+
+  try {
+    // Reading a passage must NOT auto-save any book under activeBookId or studyingBooks
+    const passRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Galatians 1:1-5')}`);
+    assert.equal(passRes.status, 200);
+
+    const initialWsRes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { 'X-Workspace-Key': wk }
+    });
+    assert.equal(initialWsRes.status, 200);
+    const initialWs = await initialWsRes.json();
+    assert.equal(initialWs.workspace.activeBookId, null);
+    assert.deepEqual(initialWs.workspace.studyingBooks || [], []);
+
+    // Explicitly opt-in to studying Galatians, then Romans, then remove Galatians
+    const addGal = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({ addStudyingBook: 'GAL' })
+    });
+    assert.equal(addGal.status, 200);
+    const galBody = await addGal.json();
+    assert.equal(galBody.workspace.activeBookId, 'GAL');
+    assert.deepEqual(galBody.workspace.studyingBooks, ['GAL']);
+
+    const addRom = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({ addStudyingBook: 'ROM' })
+    });
+    assert.equal(addRom.status, 200);
+    const romBody = await addRom.json();
+    assert.equal(romBody.workspace.activeBookId, 'ROM');
+    assert.deepEqual(romBody.workspace.studyingBooks, ['GAL', 'ROM']);
+
+    const removeRom = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({ removeStudyingBook: 'ROM' })
+    });
+    assert.equal(removeRom.status, 200);
+    const afterRemoveRom = await removeRom.json();
+    assert.equal(afterRemoveRom.workspace.activeBookId, 'GAL');
+    assert.deepEqual(afterRemoveRom.workspace.studyingBooks, ['GAL']);
+
+    // Add and delete unresolved question & personal discovery
+    const addItems = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({
+        addUnresolvedQuestion: { bookId: 'GAL', ref: 'Galatians 1:1', question: 'Test Q?' },
+        addDiscovery: { bookId: 'GAL', ref: 'Galatians 1:4', note: 'Test Discovery' }
+      })
+    });
+    const added = await addItems.json();
+    const qId = added.workspace.unresolvedQuestions[0].id;
+    const dId = added.workspace.discoveries[0].id;
+
+    const delItems = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({ deleteQuestionId: qId, deleteDiscoveryId: dId })
+    });
+    const afterDelItems = await delItems.json();
+    assert.equal(afterDelItems.workspace.unresolvedQuestions.length, 0);
+    assert.equal(afterDelItems.workspace.discoveries.length, 0);
+
+    // Save & delete study note
+    const putNote = await fetch(`${baseUrl}/api/notes`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({
+        reference: 'Galatians 1:1-5',
+        bookId: 'GAL',
+        userObservations: 'Note to be deleted.'
+      })
+    });
+    assert.equal(putNote.status, 200);
+
+    const delNote = await fetch(`${baseUrl}/api/notes?referenceKey=${encodeURIComponent('Galatians 1:1–5')}`, {
+      method: 'DELETE',
+      headers: { 'X-Workspace-Key': wk }
+    });
+    assert.equal(delNote.status, 200);
+
+    const delAgain = await fetch(`${baseUrl}/api/notes?referenceKey=${encodeURIComponent('Galatians 1:1–5')}`, {
+      method: 'DELETE',
+      headers: { 'X-Workspace-Key': wk }
+    });
+    assert.equal(delAgain.status, 404);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+

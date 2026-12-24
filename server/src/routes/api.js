@@ -17,25 +17,30 @@ import { lookupCrossReferencesForVerses } from '../services/xrefService.js';
 import { getDailyQuotaUsage, loadTrustedRegistry } from '../services/researchService.js';
 import {
   getSavedBookBackground,
-  generateOrLoadBookBackground
+  generateOrLoadBookBackground,
+  deleteBookBackground
 } from '../services/bookBackgroundService.js';
 import {
   listQaSessions,
   getQaSession,
-  askStudyQuestion
+  askStudyQuestion,
+  deleteQaSession
 } from '../services/qaService.js';
 import {
   previewAnalysisRequest,
   startAnalysisJob,
   getAnalysisJob,
   listAnalysisJobs,
-  resumeAnalysisJob
+  resumeAnalysisJob,
+  deleteAnalysisJob,
+  removeAnalysisItem
 } from '../services/ibsAnalysisService.js';
 import {
   getWorkspaceSummary,
   updateWorkspaceState,
   listStudyNotes,
   upsertStudyNote,
+  deleteStudyNote,
   compareUserNotesWithAnalysis,
   getFullHistory,
   exportWorkspaceData,
@@ -167,6 +172,12 @@ apiRouter.post('/background', workspaceAiRateLimiter, asyncRoute(async (req, res
   res.json(result);
 }));
 
+apiRouter.delete('/background/:bookId', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  const deleted = await deleteBookBackground(req.workspaceKey, req.params.bookId);
+  if (!deleted) return res.status(404).json({ error: 'Book background not found.' });
+  return res.json({ ok: true });
+}));
+
 // Mode B: Questions & Answers ONLY
 apiRouter.get('/ask/history', asyncRoute(async (req, res) => {
   const sessions = await listQaSessions(req.workspaceKey);
@@ -179,6 +190,12 @@ apiRouter.get('/ask/:sessionId', asyncRoute(async (req, res) => {
     return res.status(404).json({ error: 'Q&A session not found.' });
   }
   return res.json({ session });
+}));
+
+apiRouter.delete('/ask/:sessionId', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  const deleted = await deleteQaSession(req.workspaceKey, req.params.sessionId);
+  if (!deleted) return res.status(404).json({ error: 'Q&A session not found.' });
+  return res.json({ ok: true });
 }));
 
 apiRouter.post('/ask', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
@@ -245,6 +262,17 @@ apiRouter.post('/analyses/:id/resume', workspaceAiRateLimiter, asyncRoute(async 
   res.json({ analysis: job });
 }));
 
+apiRouter.delete('/analyses/:id', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  const deleted = await deleteAnalysisJob(req.workspaceKey, req.params.id);
+  if (!deleted) return res.status(404).json({ error: 'Analysis report not found.' });
+  return res.json({ ok: true });
+}));
+
+apiRouter.patch('/analyses/:id/remove-item', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  const updated = await removeAnalysisItem(req.workspaceKey, req.params.id, req.body || {});
+  return res.json({ analysis: updated });
+}));
+
 // Study Notes, Compare, History, Export, Import
 apiRouter.get('/notes', asyncRoute(async (req, res) => {
   const bookId = req.query.bookId ? String(req.query.bookId) : null;
@@ -255,6 +283,13 @@ apiRouter.get('/notes', asyncRoute(async (req, res) => {
 apiRouter.put('/notes', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
   const note = await upsertStudyNote(req.workspaceKey, req.body || {});
   res.json({ note });
+}));
+
+apiRouter.delete('/notes', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  const referenceKey = String(req.query.referenceKey || req.body?.referenceKey || '').trim();
+  const deleted = await deleteStudyNote(req.workspaceKey, referenceKey);
+  if (!deleted) return res.status(404).json({ error: 'Study note not found.' });
+  return res.json({ ok: true });
 }));
 
 apiRouter.post('/notes/compare', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
