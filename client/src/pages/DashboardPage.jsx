@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
+  BookText,
   Compass,
   FileText,
   Layers,
@@ -55,7 +56,9 @@ export default function DashboardPage() {
   });
 
   function handleSelectBook(book, destination) {
-    if (destination === 'background') {
+    if (destination === 'read') {
+      navigate(`/read/${book.id}`);
+    } else if (destination === 'background') {
       navigate(`/background/${book.id}`);
     } else {
       navigate(`/study/${book.id}`);
@@ -133,6 +136,9 @@ export default function DashboardPage() {
             exact verses you select.
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+            <Link to={activeBook ? `/read/${activeBook.id}` : '/read'} className="nb-btn nb-btn-sand">
+              <BookText size={16} /> {activeBook ? `Read ${activeBook.name}` : 'Read Bible'}
+            </Link>
             {activeBook ? (
               <>
                 <Link to={`/study/${activeBook.id}`} className="nb-btn nb-btn-primary">
@@ -327,7 +333,7 @@ export default function DashboardPage() {
               <Layers size={13} /> 66 Books of the Bible
             </span>
             <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800 }}>
-              Choose a Book to Study
+              Open or Study Any Book of the Bible
             </h2>
           </div>
 
@@ -385,11 +391,19 @@ export default function DashboardPage() {
                 </span>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  className="nb-btn nb-btn-sm nb-btn-sand"
+                  style={{ flex: 1, padding: '6px 8px' }}
+                  onClick={() => handleSelectBook(book, 'read')}
+                >
+                  Read
+                </button>
                 <button
                   type="button"
                   className="nb-btn nb-btn-sm"
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, padding: '6px 8px' }}
                   onClick={() => handleSelectBook(book, 'background')}
                 >
                   Background
@@ -397,7 +411,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   className="nb-btn nb-btn-sm nb-btn-green"
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, padding: '6px 8px' }}
                   onClick={() => handleSelectBook(book, 'study')}
                 >
                   Study

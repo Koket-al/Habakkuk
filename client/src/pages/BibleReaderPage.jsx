@@ -1,0 +1,290 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  BookOpen,
+  BookText,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Loader2,
+  Search
+} from 'lucide-react';
+import { useWorkspace } from '../context/WorkspaceContext.jsx';
+import { apiRequest } from '../utils/api.js';
+import KjvVerseBlock from '../components/KjvVerseBlock.jsx';
+
+export default function BibleReaderPage() {
+  const { bookId: routeBookId, chapter: routeChapter } = useParams();
+  const navigate = useNavigate();
+  const { books, setWakingUp } = useWorkspace();
+
+  const initialBook = String(routeBookId || 'GEN').toUpperCase();
+  const initialChap = Math.max(1, Number.parseInt(routeChapter || '1', 10) || 1);
+
+  const [selectedBookId, setSelectedBookId] = useState(initialBook);
+  const [selectedChapter, setSelectedChapter] = useState(initialChap);
+  const [customRef, setCustomRef] = useState('');
+  const [passage, setPassage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const activeBookIdx = books.findIndex((b) => b.id === selectedBookId);
+  const activeBook = activeBookIdx >= 0 ? books[activeBookIdx] : null;
+
+  const loadReference = useCallback(async (refText, bookOverride = null) => {
+    if (!refText?.trim()) return;
+    setLoading(true);
+    setError('');
+    try {
+      const q = new URLSearchParams({ ref: refText.trim() });
+      if (bookOverride) q.set('bookId', bookOverride);
+      const data = await apiRequest(`/api/passage?${q.toString()}`, {}, { onWakeup: setWakingUp });
+      setPassage(data);
+      if (data.bookIds?.[0]) {
+        setSelectedBookId(data.bookIds[0]);
+      }
+      if (data.verses?.[0]?.chapter) {
+        setSelectedChapter(data.verses[0].chapter);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [setWakingUp]);
+
+  useEffect(() => {
+    if (!books.length) return;
+    const upper = String(routeBookId || 'GEN').toUpperCase();
+    const book = books.find((b) => b.id === upper) || books[0];
+    const chapNum = Math.min(
+      book.chapterCount,
+      Math.max(1, Number.parseInt(routeChapter || '1', 10) || 1)
+    );
+    setSelectedBookId(book.id);
+    setSelectedChapter(chapNum);
+    setCustomRef('');
+    const targetRef = book.singleChapter ? book.name : `${book.name} ${chapNum}`;
+    loadReference(targetRef, book.id);
+  }, [routeBookId, routeChapter, books, loadReference]);
+
+  function openBookChapter(book, chap) {
+    if (!book) return;
+    const cleanChap = Math.min(book.chapterCount, Math.max(1, chap));
+    navigate(`/read/${book.id}/${cleanChap}`);
+  }
+
+  function handlePrevChapter() {
+    if (!activeBook) return;
+    if (selectedChapter > 1) {
+      openBookChapter(activeBook, selectedChapter - 1);
+      return;
+    }
+    if (activeBookIdx > 0) {
+      const prevBook = books[activeBookIdx - 1];
+      openBookChapter(prevBook, prevBook.chapterCount);
+    }
+  }
+
+  function handleNextChapter() {
+    if (!activeBook) return;
+    if (selectedChapter < activeBook.chapterCount) {
+      openBookChapter(activeBook, selectedChapter + 1);
+      return;
+    }
+    if (activeBookIdx >= 0 && activeBookIdx < books.length - 1) {
+      const nextBook = books[activeBookIdx + 1];
+      openBookChapter(nextBook, 1);
+    }
+  }
+
+  function handleCustomLookup(e) {
+    e.preventDefault();
+    if (!customRef.trim()) return;
+    loadReference(customRef.trim(), selectedBookId);
+  }
+
+  const hasPrev = Boolean(activeBook && (selectedChapter > 1 || activeBookIdx > 0));
+  const hasNext = Boolean(
+    activeBook && (selectedChapter < activeBook.chapterCount || (activeBookIdx >= 0 && activeBookIdx < books.length - 1))
+  );
+
+  const chapterNumbers = activeBook
+    ? Array.from({ length: activeBook.chapterCount }, (_, i) => i + 1)
+    : [];
+
+  return (
+    <main className="nb-container" style={{ padding: '24px 24px 60px', display: 'grid', gap: '18px' }}>
+      {/* Top Reader Controls */}
+      <section className="nb-card" style={{ background: 'var(--bg-sand)', display: 'grid', gap: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span className="nb-pill nb-pill-green">
+              <BookText size={13} /> KJV Bible Reader
+            </span>
+            <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+              66 Books · Plain reading without auto-saving
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {activeBook && (
+              <>
+                <Link to={`/background/${activeBook.id}`} className="nb-btn nb-btn-sm">
+                  <Compass size={14} /> {activeBook.name} Background
+                </Link>
+                <Link
+                  to={`/study/${activeBook.id}?ref=${encodeURIComponent(passage?.normalizedRef || `${activeBook.name} ${selectedChapter}`)}`}
+                  className="nb-btn nb-btn-sm nb-btn-green"
+                >
+                  <BookOpen size={14} /> Study This Passage
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
+          <div style={{ flex: '1 1 220px' }}>
+            <label className="nb-label" htmlFor="reader-book-select">Book</label>
+            <select
+              id="reader-book-select"
+              className="nb-select"
+              value={selectedBookId}
+              onChange={(e) => {
+                const next = books.find((b) => b.id === e.target.value);
+                if (next) openBookChapter(next, 1);
+              }}
+            >
+              {books.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.order}. {b.name} ({b.chapterCount} ch)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {activeBook && activeBook.chapterCount > 1 && (
+            <div style={{ flex: '0 1 150px' }}>
+              <label className="nb-label" htmlFor="reader-chapter-select">Chapter</label>
+              <select
+                id="reader-chapter-select"
+                className="nb-select"
+                value={selectedChapter}
+                onChange={(e) => openBookChapter(activeBook, Number(e.target.value))}
+              >
+                {chapterNumbers.map((ch) => (
+                  <option key={ch} value={ch}>
+                    Chapter {ch}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <form
+            onSubmit={handleCustomLookup}
+            style={{ flex: '1 1 260px', display: 'flex', gap: '8px', alignItems: 'end' }}
+          >
+            <div style={{ flex: 1 }}>
+              <label className="nb-label" htmlFor="reader-jump-input">
+                Jump to Reference (optional)
+              </label>
+              <input
+                id="reader-jump-input"
+                type="text"
+                className="nb-input"
+                placeholder="e.g. Psalm 23 or John 3:16–21"
+                value={customRef}
+                onChange={(e) => setCustomRef(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="nb-btn nb-btn-primary">
+              <Search size={15} /> Open
+            </button>
+          </form>
+        </div>
+
+        {/* Chapter quick navigation strip */}
+        {chapterNumbers.length > 1 && (
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', maxHeight: '125px', overflowY: 'auto' }}>
+            <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: '4px' }}>
+              Chapters:
+            </span>
+            {chapterNumbers.map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                className={`nb-btn nb-btn-sm ${ch === selectedChapter && !customRef ? 'nb-btn-primary' : ''}`}
+                style={{ padding: '4px 9px', fontSize: '0.76rem' }}
+                onClick={() => openBookChapter(activeBook, ch)}
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {error && <div className="nb-alert nb-alert-error">{error}</div>}
+
+      {/* Top prev/next bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="nb-btn nb-btn-sm"
+          disabled={!hasPrev || loading}
+          onClick={handlePrevChapter}
+        >
+          <ChevronLeft size={15} /> Previous Chapter
+        </button>
+
+        {passage?.normalizedRef && (
+          <span className="nb-pill nb-pill-purple" style={{ fontSize: '0.82rem', padding: '6px 14px' }}>
+            {passage.normalizedRef}
+          </span>
+        )}
+
+        <button
+          type="button"
+          className="nb-btn nb-btn-sm"
+          disabled={!hasNext || loading}
+          onClick={handleNextChapter}
+        >
+          Next Chapter <ChevronRight size={15} />
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="nb-card" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '24px' }}>
+          <Loader2 size={18} className="spin-icon" />
+          <strong>Opening Scripture...</strong>
+        </div>
+      ) : (
+        passage && <KjvVerseBlock verses={passage.verses} normalizedRef={passage.normalizedRef} />
+      )}
+
+      {/* Bottom prev/next bar */}
+      {!loading && passage && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="nb-btn nb-btn-sm"
+            disabled={!hasPrev}
+            onClick={handlePrevChapter}
+          >
+            <ChevronLeft size={15} /> Previous Chapter
+          </button>
+          <button
+            type="button"
+            className="nb-btn nb-btn-sm nb-btn-sand"
+            disabled={!hasNext}
+            onClick={handleNextChapter}
+          >
+            Next Chapter <ChevronRight size={15} />
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

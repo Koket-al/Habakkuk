@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   BookOpen,
+  BookText,
   Check,
   ChevronDown,
   Copy,
@@ -221,6 +222,13 @@ export default function Navbar() {
               >
                 <LayoutDashboard size={15} />
                 Dashboard
+              </Link>
+              <Link
+                to="/read"
+                className={`nb-btn nb-btn-sm ${pathname.startsWith('/read') ? 'nb-btn-sand' : ''}`}
+              >
+                <BookText size={15} />
+                Read Bible
               </Link>
               <Link
                 to="/study"

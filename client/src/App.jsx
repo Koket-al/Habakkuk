@@ -6,6 +6,7 @@ import LandingPage from './pages/LandingPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import BookBackgroundPage from './pages/BookBackgroundPage.jsx';
 import StudyWorkspacePage from './pages/StudyWorkspacePage.jsx';
+import BibleReaderPage from './pages/BibleReaderPage.jsx';
 import IbsAnalysisPage from './pages/IbsAnalysisPage.jsx';
 import HistorySettingsPage from './pages/HistorySettingsPage.jsx';
 
@@ -16,6 +17,9 @@ export default function App() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/read" element={<BibleReaderPage />} />
+        <Route path="/read/:bookId" element={<BibleReaderPage />} />
+        <Route path="/read/:bookId/:chapter" element={<BibleReaderPage />} />
         <Route path="/background/:bookId" element={<BookBackgroundPage />} />
         <Route path="/study" element={<StudyWorkspacePage />} />
         <Route path="/study/:bookId" element={<StudyWorkspacePage />} />
