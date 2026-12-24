@@ -46,7 +46,7 @@ export default function SourceList({ sources = [], researchStatus = 'ok', resear
                 key={src.url || idLabel}
                 style={{
                   border: '2px solid var(--ink-black)',
-                  background: '#fbf5dd',
+                  background: 'var(--cream-warm)',
                   padding: '14px 16px'
                 }}
               >

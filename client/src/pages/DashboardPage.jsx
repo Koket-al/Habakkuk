@@ -321,7 +321,7 @@ export default function DashboardPage() {
               key={book.id}
               style={{
                 border: '2px solid var(--ink-black)',
-                background: activeBookId === book.id ? 'var(--bg-sand)' : '#fbf5dd',
+                background: activeBookId === book.id ? 'var(--peach-warm)' : 'var(--cream-warm)',
                 padding: '12px 14px',
                 display: 'grid',
                 gap: '10px'

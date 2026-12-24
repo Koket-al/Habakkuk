@@ -515,7 +515,7 @@ export default function StudyWorkspacePage() {
                               key={wi}
                               style={{
                                 border: '1.5px solid var(--ink-black)',
-                                background: w.trVariantNote ? 'var(--bg-sand)' : '#fbf5dd',
+                                background: w.trVariantNote ? 'var(--peach-warm)' : 'var(--cream-warm)',
                                 padding: '4px 8px',
                                 fontSize: '0.78rem'
                               }}
@@ -656,7 +656,7 @@ export default function StudyWorkspacePage() {
             </div>
 
             {compareResult && (
-              <div style={{ border: '2px solid var(--ink-black)', background: '#e6f4e4', padding: '14px' }}>
+              <div style={{ border: '2px solid var(--ink-black)', background: 'var(--surface-accent-tint)', padding: '14px' }}>
                 <div style={{ fontWeight: 800, marginBottom: '8px' }}>
                   Comparison Coach ({compareResult.modelUsed})
                 </div>
@@ -780,7 +780,7 @@ export default function StudyWorkspacePage() {
                   key={idx}
                   style={{
                     border: '2px solid var(--ink-black)',
-                    background: msg.role === 'user' ? 'var(--bg-sand)' : '#fffdf3',
+                    background: msg.role === 'user' ? 'var(--peach-warm)' : 'var(--surface-card)',
                     padding: '14px 16px'
                   }}
                 >

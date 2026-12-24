@@ -8,13 +8,13 @@
 
 .landing-badge-tilt {
   display: inline-block;
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--orange-flame);
+  color: var(--ink-black);
   border: 2.5px solid var(--ink-black);
   box-shadow: 4px 4px 0 var(--ink-black);
   padding: 6px 14px;
   font-family: var(--font-mono);
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -28,14 +28,14 @@
   line-height: 1.02;
   letter-spacing: -0.035em;
   margin: 0 0 22px;
-  color: var(--ink-black);
+  color: var(--cream-warm);
 }
 
 .landing-sub {
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   font-weight: 500;
   line-height: 1.55;
-  color: var(--indigo-deep);
+  color: var(--cream-warm);
   max-width: 540px;
   margin: 0 0 28px;
 }
@@ -54,11 +54,14 @@
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--yellow-bright);
 }
 
 .landing-mode-box {
   border: 2.5px solid var(--ink-black);
   background: var(--surface-card);
+  color: var(--ink-black);
+  box-shadow: 4px 4px 0 var(--ink-black);
   padding: 16px 18px;
 }
 
@@ -71,19 +74,20 @@
 
 .landing-chip {
   border: 2px solid var(--ink-black);
-  background: var(--surface-card);
+  background: var(--cream-warm);
+  color: var(--ink-black);
   padding: 6px 11px;
   font-size: 0.8rem;
   font-weight: 700;
 }
 
 .landing-chip strong {
-  color: var(--purple-royal);
+  color: var(--crimson-deep);
 }
 
 .landing-green-callout {
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
   border: 2.5px solid var(--ink-black);
   box-shadow: 5px 5px 0 var(--ink-black);
   padding: 16px 18px;
@@ -100,15 +104,16 @@
 }
 
 .landing-dual-light {
-  background: var(--surface-card);
+  background: var(--cream-warm);
+  color: var(--ink-black);
   border: 2.5px solid var(--ink-black);
   box-shadow: 4px 4px 0 var(--ink-black);
   padding: 14px 16px;
 }
 
 .landing-dual-purple {
-  background: var(--purple-royal);
-  color: var(--bg-cream);
+  background: var(--peach-warm);
+  color: var(--ink-black);
   border: 2.5px solid var(--ink-black);
   box-shadow: 4px 4px 0 var(--ink-black);
   padding: 14px 16px;
@@ -124,6 +129,7 @@
 
 .landing-stat-card {
   background: var(--surface-card);
+  color: var(--ink-black);
   border: 2.5px solid var(--ink-black);
   padding: 20px 22px;
   display: flex;
@@ -134,17 +140,17 @@
 
 .landing-stat-card.tilt-left {
   transform: rotate(-1.1deg);
-  box-shadow: 6px 6px 0 var(--purple-royal);
+  box-shadow: 6px 6px 0 var(--orange-flame);
 }
 
 .landing-stat-card.tilt-mid {
   transform: rotate(0.7deg);
-  box-shadow: 6px 6px 0 var(--bg-sand);
+  box-shadow: 6px 6px 0 var(--yellow-bright);
 }
 
 .landing-stat-card.tilt-right {
   transform: rotate(-0.9deg);
-  box-shadow: 6px 6px 0 var(--green-forest);
+  box-shadow: 6px 6px 0 var(--lime-acid);
 }
 
 .landing-stat-big {
@@ -171,8 +177,8 @@
 
 /* Bottom full-width banner + 2-column split matching JobsInCrypto */
 .landing-banner {
-  background: var(--purple-royal);
-  color: var(--bg-cream);
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
   border: 2.5px solid var(--ink-black);
   padding: 16px 22px;
   display: grid;
@@ -182,7 +188,7 @@
 }
 
 .landing-banner-tag {
-  background: var(--bg-sand);
+  background: var(--yellow-bright);
   color: var(--ink-black);
   border: 2px solid var(--ink-black);
   padding: 5px 11px;
@@ -202,14 +208,14 @@
 }
 
 .landing-split-green {
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--orange-flame);
+  color: var(--ink-black);
   padding: 20px 24px;
   border-right: 2.5px solid var(--ink-black);
 }
 
 .landing-split-sand {
-  background: var(--bg-sand);
+  background: var(--cream-warm);
   color: var(--ink-black);
   padding: 20px 24px;
 }
@@ -217,7 +223,7 @@
 .landing-split-kicker {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin-bottom: 8px;
@@ -241,6 +247,7 @@
   gap: 16px;
   flex-wrap: wrap;
   font-size: 0.85rem;
+  color: var(--cream-warm);
 }
 
 @media (max-width: 960px) {
@@ -274,4 +281,3 @@
     border-bottom: 2.5px solid var(--ink-black);
   }
 }
-

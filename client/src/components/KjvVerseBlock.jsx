@@ -16,8 +16,8 @@ export default function KjvVerseBlock({ verses = [], normalizedRef = '' }) {
     <div
       className="nb-card"
       style={{
-        background: '#fffdf3',
-        borderLeft: '6px solid var(--green-forest)',
+        background: 'var(--surface-card)',
+        borderLeft: '6px solid var(--orange-flame)',
         padding: '20px 22px'
       }}
     >

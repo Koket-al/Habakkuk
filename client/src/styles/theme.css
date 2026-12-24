@@ -1,27 +1,38 @@
 :root {
   /* Exact palette from user reference */
   --ink-black: #000000;
-  --indigo-deep: #15004f;
-  --purple-royal: #3f0072;
-  --purple-vivid: #600095;
-  --bg-cream: #fbf5dd;
-  --bg-sand: #e7e1b1;
-  --green-forest: #306d28;
-  --green-deep: #0d530d;
+  --charcoal-bg: #454545;
+  --crimson-deep: #990100;
+  --orange-flame: #ff6100;
+  --orange-vivid: #ff5c01;
+  --peach-warm: #ffa559;
+  --cream-warm: #ffe6c7;
+  --lime-acid: #d4d925;
+  --yellow-bright: #ffed63;
 
   /* Semantic tokens */
-  --surface-page: var(--bg-cream);
-  --surface-card: #fffdf3;
-  --surface-muted: var(--bg-sand);
+  --surface-page: var(--charcoal-bg);
+  --surface-card: #fff4e4;
+  --surface-soft: var(--cream-warm);
+  --surface-muted: var(--peach-warm);
+  --surface-accent-tint: #fff0c2;
   --text-primary: var(--ink-black);
-  --text-secondary: var(--indigo-deep);
+  --text-on-dark: var(--cream-warm);
+  --text-secondary: var(--charcoal-bg);
+
+  /* Mapped aliases used across components */
+  --indigo-deep: var(--charcoal-bg);
+  --purple-royal: var(--crimson-deep);
+  --purple-vivid: var(--orange-vivid);
+  --bg-cream: var(--cream-warm);
+  --bg-sand: var(--cream-warm);
+  --green-forest: var(--orange-flame);
+  --green-deep: var(--crimson-deep);
+
   --border-ink: 2.5px solid var(--ink-black);
   --border-thin: 2px solid var(--ink-black);
   --shadow-ink: 4px 4px 0 var(--ink-black);
   --shadow-lg: 6px 6px 0 var(--ink-black);
-  --shadow-purple: 5px 5px 0 var(--purple-royal);
-  --shadow-green: 5px 5px 0 var(--green-forest);
-  --shadow-sand: 5px 5px 0 var(--bg-sand);
 
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -38,7 +49,7 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--surface-page);
-  color: var(--text-primary);
+  color: var(--text-on-dark);
   font-family: var(--font-sans);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -65,29 +76,31 @@ textarea {
 
 .nb-card {
   background: var(--surface-card);
+  color: var(--ink-black);
   border: var(--border-ink);
   box-shadow: var(--shadow-ink);
   padding: 20px;
 }
 
 .nb-card-sand {
-  background: var(--bg-sand);
+  background: var(--cream-warm);
+  color: var(--ink-black);
   border: var(--border-ink);
   box-shadow: var(--shadow-ink);
   padding: 20px;
 }
 
 .nb-card-purple {
-  background: var(--purple-royal);
-  color: var(--bg-cream);
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
   border: var(--border-ink);
   box-shadow: var(--shadow-ink);
   padding: 20px;
 }
 
 .nb-card-green {
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--orange-flame);
+  color: var(--ink-black);
   border: var(--border-ink);
   box-shadow: var(--shadow-ink);
   padding: 20px;
@@ -126,17 +139,17 @@ textarea {
 }
 
 .nb-btn-primary {
-  background: var(--purple-royal);
-  color: var(--bg-cream);
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
 }
 
 .nb-btn-green {
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--orange-flame);
+  color: var(--ink-black);
 }
 
 .nb-btn-sand {
-  background: var(--bg-sand);
+  background: var(--yellow-bright);
   color: var(--ink-black);
 }
 
@@ -157,25 +170,25 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border: var(--border-thin);
-  background: var(--bg-sand);
+  background: var(--cream-warm);
   color: var(--ink-black);
 }
 
 .nb-pill-green {
-  background: var(--green-forest);
-  color: var(--bg-cream);
+  background: var(--lime-acid);
+  color: var(--ink-black);
   box-shadow: 3px 3px 0 var(--ink-black);
 }
 
 .nb-pill-purple {
-  background: var(--purple-royal);
-  color: var(--bg-cream);
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
   box-shadow: 3px 3px 0 var(--ink-black);
 }
 
 .nb-pill-deep {
-  background: var(--indigo-deep);
-  color: var(--bg-cream);
+  background: var(--orange-flame);
+  color: var(--ink-black);
 }
 
 .nb-input,
@@ -194,7 +207,7 @@ textarea {
 .nb-input:focus,
 .nb-select:focus,
 .nb-textarea:focus {
-  box-shadow: 4px 4px 0 var(--purple-royal);
+  box-shadow: 4px 4px 0 var(--orange-flame);
 }
 
 .nb-label {
@@ -205,7 +218,7 @@ textarea {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: 6px;
-  color: var(--indigo-deep);
+  color: var(--ink-black);
 }
 
 .nb-alert {
@@ -215,23 +228,24 @@ textarea {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  color: var(--ink-black);
 }
 
 .nb-alert-error {
-  background: #ffe8e6;
+  background: #ffd7cc;
   border-color: var(--ink-black);
-  box-shadow: 4px 4px 0 var(--purple-vivid);
+  box-shadow: 4px 4px 0 var(--crimson-deep);
   color: var(--ink-black);
 }
 
 .nb-alert-info {
-  background: var(--bg-sand);
+  background: var(--peach-warm);
   box-shadow: 4px 4px 0 var(--ink-black);
 }
 
 .nb-alert-success {
-  background: #e6f4e4;
-  box-shadow: 4px 4px 0 var(--green-deep);
+  background: var(--lime-acid);
+  box-shadow: 4px 4px 0 var(--ink-black);
 }
 
 .mono {

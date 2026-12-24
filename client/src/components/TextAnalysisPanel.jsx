@@ -75,7 +75,7 @@ export default function TextAnalysisPanel({ analysis }) {
                 key={p.phrase}
                 style={{
                   border: '1.5px solid var(--ink-black)',
-                  background: '#fbf5dd',
+                  background: 'var(--cream-warm)',
                   padding: '8px 12px',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -149,7 +149,7 @@ export default function TextAnalysisPanel({ analysis }) {
                 key={fam.family}
                 style={{
                   border: '1.5px solid var(--ink-black)',
-                  background: 'var(--surface-page)',
+                  background: 'var(--cream-warm)',
                   padding: '8px 10px',
                   fontSize: '0.84rem'
                 }}

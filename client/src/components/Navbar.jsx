@@ -11,20 +11,20 @@ export default function Navbar() {
   return (
     <>
       {wakingUp && (
-        <div
-          style={{
-            background: 'var(--indigo-deep)',
-            color: 'var(--bg-cream)',
-            borderBottom: 'var(--border-ink)',
-            padding: '10px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '10px',
-            fontWeight: 700,
-            fontSize: '0.9rem'
-          }}
-        >
+          <div
+            style={{
+              background: 'var(--crimson-deep)',
+              color: 'var(--cream-warm)',
+              borderBottom: 'var(--border-ink)',
+              padding: '10px 20px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px',
+              fontWeight: 700,
+              fontSize: '0.9rem'
+            }}
+          >
           <Loader2 size={16} className="spin-icon" />
           <span>Waking up the server... Free Render instance may take up to a minute on first request.</span>
         </div>
@@ -64,12 +64,13 @@ export default function Navbar() {
               letterSpacing: '-0.03em'
             }}
           >
-            <span style={{ color: 'var(--ink-black)' }}>Berean</span>
-            <span style={{ color: 'var(--purple-royal)' }}>Desk</span>
+            <span style={{ color: 'var(--cream-warm)' }}>Berean</span>
+            <span style={{ color: 'var(--orange-flame)' }}>Desk</span>
             <span
               className="nb-pill"
               style={{
-                background: 'var(--bg-sand)',
+                background: 'var(--yellow-bright)',
+                color: 'var(--ink-black)',
                 fontSize: '0.68rem',
                 padding: '2px 7px'
               }}
@@ -86,7 +87,8 @@ export default function Navbar() {
                 gap: '24px',
                 flexWrap: 'wrap',
                 fontWeight: 700,
-                fontSize: '0.95rem'
+                fontSize: '0.95rem',
+                color: 'var(--cream-warm)'
               }}
             >
               <a href="#golden-rule" style={{ textDecoration: 'none' }}>Study-first rule</a>
@@ -98,7 +100,8 @@ export default function Navbar() {
                 className="nb-btn nb-btn-sand nb-btn-sm"
                 style={{
                   transform: 'rotate(-1.5deg)',
-                  background: 'var(--bg-sand)',
+                  background: 'var(--yellow-bright)',
+                  color: 'var(--ink-black)',
                   padding: '9px 18px',
                   fontSize: '0.92rem'
                 }}
@@ -139,7 +142,7 @@ export default function Navbar() {
               <span
                 className="nb-pill"
                 title={`Workspace Key: ${workspaceKey}`}
-                style={{ background: '#fffdf3' }}
+                style={{ background: 'var(--surface-card)', color: 'var(--ink-black)' }}
               >
                 <Sparkles size={12} />
                 Key: {workspaceKey.slice(0, 8)}…

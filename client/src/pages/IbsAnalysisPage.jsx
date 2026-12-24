@@ -259,7 +259,7 @@ export default function IbsAnalysisPage() {
 
               {sideBySide && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '16px' }}>
-                  <div className="nb-card" style={{ background: '#e6f4e4' }}>
+                  <div className="nb-card" style={{ background: 'var(--surface-accent-tint)' }}>
                     <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800 }}>
                       My Independent Observations
                     </h3>
@@ -305,7 +305,7 @@ export default function IbsAnalysisPage() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
                     {OBS_CATEGORIES.map(([field, label]) => (
-                      <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: '#fbf5dd' }}>
+                      <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: 'var(--cream-warm)' }}>
                         <h3 style={{ margin: '0 0 8px', fontSize: '0.98rem', fontWeight: 800 }}>{label}</h3>
                         <ItemList items={sec.aiResult?.observation?.[field]} />
                       </div>
@@ -355,7 +355,7 @@ export default function IbsAnalysisPage() {
                       <h3 style={{ margin: '0 0 8px', fontSize: '1.08rem', fontWeight: 800 }}>Verse-by-Verse Exposition</h3>
                       <div style={{ display: 'grid', gap: '8px' }}>
                         {(interp.verseByVerseExposition || []).map((ve, i) => (
-                          <div key={i} style={{ border: '1.5px solid var(--ink-black)', padding: '10px 12px', background: '#fbf5dd' }}>
+                          <div key={i} style={{ border: '1.5px solid var(--ink-black)', padding: '10px 12px', background: 'var(--cream-warm)' }}>
                             <div style={{ display: 'flex', gap: '6px', marginBottom: '4px', flexWrap: 'wrap' }}>
                               <span className="nb-pill nb-pill-green" style={{ boxShadow: 'none', fontSize: '0.68rem' }}>{ve.ref}</span>
                               <span className="nb-pill" style={{ fontSize: '0.68rem' }}>{ve.basis}</span>
@@ -377,7 +377,7 @@ export default function IbsAnalysisPage() {
                       {interp.wordStudies?.length > 0 ? (
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
                           {interp.wordStudies.map((ws, i) => (
-                            <div key={i} style={{ border: '2px solid var(--ink-black)', padding: '10px 12px', background: '#fffdf3' }}>
+                            <div key={i} style={{ border: '2px solid var(--ink-black)', padding: '10px 12px', background: 'var(--surface-card)' }}>
                               <div style={{ fontWeight: 800, fontSize: '1rem' }}>
                                 {ws.englishWord} — {ws.originalWord} ({ws.transliteration})
                               </div>
@@ -435,13 +435,13 @@ export default function IbsAnalysisPage() {
                   </h2>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '14px' }}>
                     {APP_CATEGORIES.map(([field, label]) => (
-                      <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: '#fbf5dd' }}>
+                      <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: 'var(--cream-warm)' }}>
                         <h3 style={{ margin: '0 0 8px', fontSize: '0.98rem', fontWeight: 800 }}>{label}</h3>
                         <ItemList items={sec.aiResult?.application?.[field]} />
                       </div>
                     ))}
                   </div>
-                  <div style={{ border: '2px solid var(--ink-black)', padding: '14px', background: '#e6f4e4' }}>
+                  <div style={{ border: '2px solid var(--ink-black)', padding: '14px', background: 'var(--surface-accent-tint)' }}>
                     <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 800 }}>
                       Questions for Personal Reflection
                     </h3>
@@ -506,7 +506,7 @@ export default function IbsAnalysisPage() {
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
                   {(report.stepTerms || []).slice(0, 45).map((t) => (
-                    <div key={t.strong} style={{ border: '1.5px solid var(--ink-black)', padding: '10px', background: '#fbf5dd', fontSize: '0.86rem' }}>
+                    <div key={t.strong} style={{ border: '1.5px solid var(--ink-black)', padding: '10px', background: 'var(--cream-warm)', fontSize: '0.86rem' }}>
                       <strong>{t.lemma}</strong> ({t.translit}) <span className="mono">[{t.strong}]</span>
                       <div style={{ fontWeight: 700, color: 'var(--purple-royal)', marginTop: '3px' }}>Gloss: {t.gloss}</div>
                       {t.meaning && <div style={{ fontSize: '0.8rem', marginTop: '4px' }}>{t.meaning}</div>}

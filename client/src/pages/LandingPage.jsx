@@ -24,7 +24,7 @@ export default function LandingPage() {
           </p>
           <Link
             to="/dashboard"
-            className="nb-btn nb-btn-primary"
+            className="nb-btn nb-btn-green"
             style={{ fontSize: '1.05rem', padding: '14px 26px' }}
           >
             Start studying
@@ -69,7 +69,7 @@ export default function LandingPage() {
             </div>
             <span
               style={{
-                background: 'var(--surface-card)',
+                background: 'var(--yellow-bright)',
                 color: 'var(--ink-black)',
                 border: '2px solid var(--ink-black)',
                 padding: '7px 12px',
@@ -109,7 +109,7 @@ export default function LandingPage() {
       {/* 3 tilted neo-brutalist cards matching reference image */}
       <section className="landing-stats-row" aria-label="Key guarantees">
         <div className="landing-stat-card tilt-left">
-          <div className="landing-stat-big" style={{ color: 'var(--purple-royal)' }}>
+          <div className="landing-stat-big" style={{ color: 'var(--crimson-deep)' }}>
             66 books
           </div>
           <div className="landing-stat-dash" />
@@ -119,7 +119,7 @@ export default function LandingPage() {
         </div>
 
         <div className="landing-stat-card tilt-mid">
-          <div className="landing-stat-big" style={{ color: 'var(--green-forest)' }}>
+          <div className="landing-stat-big" style={{ color: 'var(--orange-flame)' }}>
             3 steps
           </div>
           <div className="landing-stat-dash" />
@@ -129,7 +129,7 @@ export default function LandingPage() {
         </div>
 
         <div className="landing-stat-card tilt-right">
-          <div className="landing-stat-big" style={{ color: 'var(--indigo-deep)' }}>
+          <div className="landing-stat-big" style={{ color: 'var(--ink-black)' }}>
             100%
           </div>
           <div className="landing-stat-dash" />
