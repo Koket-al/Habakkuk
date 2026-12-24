@@ -1,0 +1,12 @@
+# Build Progress — Personal Inductive Bible Study (IBS) AI Agent
+
+- [x] **Stage 0:** Inspected environment, verified current official docs (Gemini API, Tavily, Render, Vercel, MongoDB Atlas, Vite), extracted exact color palette & Neo-Brutalist typography/layout, initialized repo & `PROGRESS.md`
+- [x] **Stage 1:** Built `/client` (Vite + React, plain JS, plain CSS) and `/server` (Express + Mongoose) skeleton, `/api/health`, security middleware, `vercel.json`, and `.env.example` templates
+- [x] **Stage 2:** Downloaded & compiled eBible `eng-kjv2006` USFM to JSON (`66` books: `39` OT, `27` NT; `1,189` chapters; `31,102` verses), documented `PROVENANCE.md`, built strict reference parser & KJV passage lookup, verified dataset & parser tests
+- [x] **Stage 3:** Built Workspace key (`X-Workspace-Key` UUID v4), Neo-Brutalist Landing page (matching reference layout, user color palette, font style, zero forms), Dashboard, Book selection, and History/Settings
+- [x] **Stage 4:** Built Tavily research pipeline (`includeDomainsMode: "restrict"` on editable `trusted-sources.json`, MongoDB research cache, link verification, strict `S1`/`S2` citation enforcement) and Mode A: Book Background
+- [x] **Stage 5:** Built Mode B: Questions & Answers (context-aware, KJV reference injection, citation enforcement, follow-up threads, strict Golden Rule separation)
+- [x] **Stage 6:** Built deterministic text-analysis / repetition engine (Galatians 1:6–9 test passing, per-chapter breakdown, stopword transparency), compiled STEPBible-Data (`TAHOT`, `TAGNT` with TR priority, `TBESH`, `TBESG`: `24,837` entries across `66` book files, `31,093` verses indexed), and OpenBible.info cross-references (`341,501` links across `66` book files)
+- [x] **Stage 7:** Built Mode C: Comprehensive IBS Analysis (async chunked jobs in MongoDB, resumable after `429`/restart, structured Zod schema validation + repair retry, natural-language confirmation card, 6-tab IBS report view)
+- [x] **Stage 8:** Built autosaved Study Notes, separate user vs. AI observations with side-by-side compare view, Study History, JSON export, and validated JSON import
+- [ ] **Stage 9 (Local verified; awaiting user `.env` keys & live deployment):** All 7 automated test suites & local MongoDB persistence + Vite production build verified; awaiting user API keys (`server/.env`) to test live Gemini/Tavily responses, Chrome DevTools visual QA (requires Chrome remote debugging enabled), and joint deployment to Render & Vercel
