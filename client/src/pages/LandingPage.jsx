@@ -1,59 +1,70 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Languages, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookText, Languages, ShieldCheck } from 'lucide-react';
 import '../styles/landing.css';
 
 export default function LandingPage() {
   return (
     <main className="nb-container">
-      {/* Hero section mirroring Neo-Brutalist reference layout with zero forms */}
+      {/* Hero section */}
       <section className="landing-hero" id="golden-rule">
         <div>
-          <span className="landing-badge-tilt">Golden Rule · Study First</span>
+          <span className="landing-badge-tilt">Habakkuk · Bible Study Companion</span>
           <h1 className="landing-h1">
-            Study first.
+            Read deeply.
             <br />
             Let Scripture
             <br />
-            speak before AI.
+            speak first.
           </h1>
           <p className="landing-sub">
-            Your personal Inductive Bible Study partner for the standardized 1769 King James Version
-            across all 66 books of the Bible. Read independently first, then explore Observation,
-            Interpretation, and Application with sourced scholarship.
+            Habakkuk is a peaceful place to read the Bible, explore each book&apos;s historical
+            background, record your own study notes, and walk step by step through Observation,
+            Interpretation, and Application across all 66 books of Scripture.
           </p>
-          <Link
-            to="/dashboard"
-            className="nb-btn nb-btn-green"
-            style={{ fontSize: '1.05rem', padding: '14px 26px' }}
-          >
-            Start studying
-            <ArrowRight size={19} />
-          </Link>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <Link
+              to="/dashboard"
+              className="nb-btn nb-btn-green"
+              style={{ fontSize: '1.05rem', padding: '14px 26px' }}
+            >
+              Start studying
+              <ArrowRight size={19} />
+            </Link>
+            <Link
+              to="/read"
+              className="nb-btn nb-btn-sand"
+              style={{ fontSize: '1.05rem', padding: '14px 22px' }}
+            >
+              <BookText size={18} />
+              Open the Bible
+            </Link>
+          </div>
         </div>
 
         <div className="landing-right-panel" id="modes">
           <div className="landing-eyebrow-row">
-            <span>Three Separate Modes</span>
-            <span style={{ textDecoration: 'underline' }}>Code-enforced boundaries</span>
+            <span>What You Can Do Here</span>
+            <span style={{ textDecoration: 'underline' }}>Three guided paths</span>
           </div>
 
           <div className="landing-mode-box">
             <div style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: '4px' }}>
-              Selecting a book never auto-generates an IBS study
+              Study at your own pace—never rushed
             </div>
             <div style={{ fontSize: '0.88rem', color: 'var(--indigo-deep)' }}>
-              Background, Q&amp;A, and Analysis run on separate endpoints with distinct prompts.
+              Open any book to read freely, learn its historical setting, ask questions, or request a
+              passage study only when you are ready.
             </div>
             <div className="landing-chips-row">
               <span className="landing-chip">
                 <strong>A</strong> Book Background
               </span>
               <span className="landing-chip">
-                <strong>B</strong> Direct Q&amp;A
+                <strong>B</strong> Bible Q&amp;A
               </span>
               <span className="landing-chip">
-                <strong>C</strong> Comprehensive IBS
+                <strong>C</strong> Inductive Study
               </span>
             </div>
           </div>
@@ -61,10 +72,10 @@ export default function LandingPage() {
           <div className="landing-green-callout">
             <div>
               <div style={{ fontWeight: 800, fontSize: '1.05rem', marginBottom: '3px' }}>
-                66 Books · 1769 KJV Bundled Locally
+                All 66 Books · 1769 King James Bible
               </div>
               <div style={{ fontSize: '0.84rem', opacity: 0.95 }}>
-                39 OT &amp; 27 NT · Exact wording · Translator italics &amp; LORD/GOD preserved
+                39 Old Testament &amp; 27 New Testament books ready to read and study anytime
               </div>
             </div>
             <span
@@ -86,35 +97,35 @@ export default function LandingPage() {
             <div className="landing-dual-light">
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 800, fontSize: '0.94rem' }}>
                 <Languages size={17} />
-                STEPBible Lexicons
+                Hebrew &amp; Greek Word Studies
               </div>
               <div style={{ fontSize: '0.8rem', marginTop: '4px', color: 'var(--indigo-deep)' }}>
-                TAHOT, TAGNT (Textus Receptus), TBESH &amp; TBESG
+                Original word meanings, grammar notes, and cross-references tied to each verse
               </div>
             </div>
 
             <div className="landing-dual-purple">
               <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontWeight: 800, fontSize: '0.94rem' }}>
                 <ShieldCheck size={17} />
-                Verified Research
+                Trusted Historical Research
               </div>
               <div style={{ fontSize: '0.8rem', marginTop: '4px', opacity: 0.95 }}>
-                Tavily trusted registry · S1–Sn linked citations
+                Historical context and scholarly sources clearly cited beside Scripture
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3 tilted neo-brutalist cards matching reference image */}
-      <section className="landing-stats-row" aria-label="Key guarantees">
+      {/* 3 tilted highlights strip */}
+      <section className="landing-stats-row" aria-label="Platform highlights">
         <div className="landing-stat-card tilt-left">
           <div className="landing-stat-big" style={{ color: 'var(--crimson-deep)' }}>
             66 books
           </div>
           <div className="landing-stat-dash" />
           <div className="landing-stat-desc">
-            1,189 chapters · 31,102 verses exact
+            Read Old &amp; New Testaments chapter by chapter
           </div>
         </div>
 
@@ -130,45 +141,45 @@ export default function LandingPage() {
 
         <div className="landing-stat-card tilt-right">
           <div className="landing-stat-big" style={{ color: 'var(--ink-black)' }}>
-            100%
+            Your pace
           </div>
           <div className="landing-stat-dash" />
           <div className="landing-stat-desc">
-            Exact passage boundaries &amp; cited claims
+            Keep personal notes &amp; discoveries together
           </div>
         </div>
       </section>
 
-      {/* Full-width purple banner + 2-column green/sand split matching reference layout */}
-      <section id="method" aria-label="Inductive method and research integrity">
+      {/* Full-width banner + 2-column split explaining the platform */}
+      <section id="method" aria-label="How Habakkuk supports Inductive Bible Study">
         <div className="landing-banner">
           <span className="landing-banner-tag">OIA Method</span>
           <div style={{ fontWeight: 800, fontSize: '1.28rem', letterSpacing: '-0.02em' }}>
-            Code counts. Scripture leads.
+            Anchored in Scripture. Built for careful study.
           </div>
           <div style={{ fontSize: '0.88rem', opacity: 0.95, borderLeft: '2px solid rgba(251,245,221,0.35)', paddingLeft: '16px' }}>
-            Word counts and Textus Receptus lookups come from bundled data—never AI memory.
+            Every word count, cross-reference, and historical note serves the exact passage you choose.
           </div>
         </div>
 
         <div className="landing-split-grid">
           <div className="landing-split-green">
-            <div className="landing-split-kicker">1 · Study First</div>
+            <div className="landing-split-kicker">1 · Read &amp; Observe First</div>
             <h2 className="landing-split-title">
-              Read KJV &amp; keep your own notes before AI analysis
+              Read the passage and write your own observations first
             </h2>
             <p style={{ margin: 0, fontSize: '0.88rem', opacity: 0.95 }}>
-              Book background, direct Q&amp;A, and exact-range OIA reports stay strictly separate.
+              Notice repeated words, people, contrasts, promises, and book background at your own pace.
             </p>
           </div>
 
           <div className="landing-split-sand">
-            <div className="landing-split-kicker">2 · Verified Scholarship</div>
+            <div className="landing-split-kicker">2 · Interpret &amp; Apply</div>
             <h2 className="landing-split-title">
-              Trusted sources &amp; verbatim 66-book KJV text
+              Grow deeper in meaning, context, and daily faithfulness
             </h2>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--indigo-deep)' }}>
-              Tavily queries only your trusted-source registry (S1–Sn) and every verse is inserted verbatim.
+              Explore verse-by-verse meaning, honest scholarly perspectives, practical application, and compare with your notes.
             </p>
           </div>
         </div>
