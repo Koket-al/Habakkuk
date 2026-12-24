@@ -88,3 +88,24 @@ export function resolveBook(input) {
   return CANON_ALIAS_MAP.get(cleaned) || null;
 }
 
+export function getBookOrder(bookIdOrName) {
+  if (!bookIdOrName) return null;
+  const byId = CANON_BY_ID.get(String(bookIdOrName).toUpperCase().trim());
+  if (byId) return byId.order;
+  return resolveBook(String(bookIdOrName))?.order || null;
+}
+
+/**
+ * Enforce progressive-revelation / canonical-order rule:
+ * when studying a book at order N, references may come only from that book (or strictly earlier books).
+ */
+export function isBookIdsAllowedForOrder(bookIds, maxOrder, { allowSameBook = true } = {}) {
+  if (!Number.isInteger(maxOrder) || maxOrder < 1) return true;
+  if (!Array.isArray(bookIds) || bookIds.length === 0) return false;
+  return bookIds.every((id) => {
+    const order = getBookOrder(id);
+    if (!order) return false;
+    return allowSameBook ? order <= maxOrder : order < maxOrder;
+  });
+}
+

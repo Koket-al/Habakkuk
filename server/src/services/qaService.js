@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import { CANON_BY_ID } from '../data/canon.js';
+import { CANON_BY_ID, getBookOrder, isBookIdsAllowedForOrder } from '../data/canon.js';
 import { getDatabaseHealth } from '../config/db.js';
 import { QaSession } from '../models/index.js';
 import {
@@ -156,6 +156,10 @@ export async function askStudyQuestion(
 
   // Gather exact KJV verses and STEPBible original-language rows for short referenced passages (up to 15 verses)
   const referencedVerses = refCandidates.flatMap((c) => c.verses).slice(0, 15);
+  const candidateMaxOrder = referencedVerses.length > 0
+    ? Math.max(...referencedVerses.map((v) => getBookOrder(v.bookId) || 66))
+    : null;
+  const maxBookOrder = activeBook ? activeBook.order : candidateMaxOrder;
   const stepData = referencedVerses.length > 0
     ? lookupOriginalLanguageForVerses(referencedVerses)
     : null;
@@ -196,7 +200,12 @@ export async function askStudyQuestion(
     ? historyTurns.map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n')
     : 'None';
 
-  const userPrompt = `Active Study Book: ${activeBook ? activeBook.name : 'General Bible Study (66-book Bible)'}
+  const orderRuleLine = maxBookOrder
+    ? `CANONICAL ORDER RULE: You may cite ONLY ${activeBook ? activeBook.name : 'the studied book'} and books BEFORE it (Canonical Books 1–${maxBookOrder}). NEVER refer forward to books after Book ${maxBookOrder}.`
+    : 'CANONICAL ORDER RULE: Keep cross-references faithful to progressive biblical revelation.';
+
+  const userPrompt = `Active Study Book: ${activeBook ? `${activeBook.name} (Book ${activeBook.order} of 66)` : 'General Bible Study (66-book Bible)'}
+${orderRuleLine}
 Previous Conversation Turns:
 ${historyText}
 
@@ -226,9 +235,14 @@ Answer directly and thoroughly (Mode B Q&A only; NEVER turn this into a full IBS
 
   // Server-side Scripture verification & exact KJV wording injection
   const verifiedScripture = [];
+  const keptScriptureRefs = [];
   for (const item of sanitized.scriptureRefs || []) {
     const resolved = resolveVerifiedScriptureRef(item.ref, activeBook?.id || null);
     if (resolved) {
+      if (maxBookOrder && !isBookIdsAllowedForOrder(resolved.verses.map((v) => v.bookId), maxBookOrder, { allowSameBook: true })) {
+        continue;
+      }
+      keptScriptureRefs.push(item);
       verifiedScripture.push({
         ref: resolved.ref,
         relevance: item.relevance,
@@ -236,6 +250,7 @@ Answer directly and thoroughly (Mode B Q&A only; NEVER turn this into a full IBS
       });
     }
   }
+  sanitized.scriptureRefs = keptScriptureRefs;
 
   const finalSources = research.sources.filter((s) => usedIds.has(s.id));
   const userMessage = {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CANON_BY_ID } from '../data/canon.js';
+import { CANON_BY_ID, getBookOrder, isBookIdsAllowedForOrder } from '../data/canon.js';
 import { getDatabaseHealth } from '../config/db.js';
 import { BookBackground } from '../models/index.js';
 import { parseAndLookupPassage, loadKjvDataset } from './bibleService.js';
@@ -251,14 +251,15 @@ export async function generateOrLoadBookBackground(workspaceKey, bookId, { regen
         .join('\n\n')
     : 'EXTERNAL RESEARCH UNAVAILABLE: No external sources were retrieved. Disclose "external research unavailable" and rely strictly on internal biblical facts without inventing external citations.';
 
-  const userPrompt = `Book Selected for Independent Study: ${bookMeta.name} (${bookMeta.testament}, ${bookMeta.chapters} chapters).
+  const userPrompt = `Book Selected for Independent Study: ${bookMeta.name} (Canonical Book ${bookMeta.order} of 66, ${bookMeta.testament}, ${bookMeta.chapters} chapters).
+CANONICAL ORDER RULE: You may connect or refer ONLY to books BEFORE ${bookMeta.name} (Books 1–${bookMeta.order - 1}). Do NOT refer forward to any book after ${bookMeta.name} (Books ${bookMeta.order + 1}–66).${bookMeta.order === 1 ? ' Because Genesis is Book 1, keep connectionsWithOtherBooks empty.' : ''}
 Traditional KJV 1769 colophon (note: postscript from scribes, not Scripture text): ${colophonNote}
 
 VERIFIED TRUSTED RESEARCH EXCERPTS (cite ONLY by ID e.g. "S1", "S2"):
 ${sourcesContext}
 
 Produce a thorough, readable, well-organized Book Background introduction ONLY (Mode A).
-Remember: NO verse-by-verse observations, NO passage interpretation, NO personal application, NO IBS report.`;
+Remember: NO verse-by-verse observations, NO passage interpretation, NO personal application, NO IBS report, and NO references to books after ${bookMeta.name}.`;
 
   const aiRes = await generateStructuredAi({
     systemPrompt: BOOK_BACKGROUND_SYSTEM_PROMPT,
@@ -286,14 +287,22 @@ Remember: NO verse-by-verse observations, NO passage interpretation, NO personal
     keyRefs: (t.keyRefs || []).filter((r) => parseAndLookupPassage(r, cleanId).ok)
   }));
 
-  sanitizedReport.connectionsWithOtherBooks = sanitizedReport.connectionsWithOtherBooks.map((c) => {
-    const check = parseAndLookupPassage(c.reference);
-    return {
-      ...c,
-      reference: check.ok ? check.normalizedRef : c.reference,
-      referenceVerified: check.ok
-    };
-  });
+  sanitizedReport.connectionsWithOtherBooks = sanitizedReport.connectionsWithOtherBooks
+    .map((c) => {
+      const check = parseAndLookupPassage(c.reference);
+      const namedOrder = getBookOrder(c.otherBook);
+      const refAllowed = check.ok
+        ? isBookIdsAllowedForOrder(check.bookIds, bookMeta.order, { allowSameBook: false })
+        : (!namedOrder || namedOrder < bookMeta.order);
+      const nameAllowed = !namedOrder || namedOrder < bookMeta.order;
+      if (!refAllowed || !nameAllowed) return null;
+      return {
+        ...c,
+        reference: check.ok ? check.normalizedRef : c.reference,
+        referenceVerified: check.ok
+      };
+    })
+    .filter(Boolean);
 
   const citedSources = combinedSources.filter((s) => usedIds.has(s.id));
   const finalSources = citedSources.length > 0 ? citedSources : combinedSources;

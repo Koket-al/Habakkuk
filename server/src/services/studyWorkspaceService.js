@@ -10,7 +10,7 @@ import {
   StudyNote
 } from '../models/index.js';
 import { parseAndLookupPassage } from './bibleService.js';
-import { CANON_BY_ID } from '../data/canon.js';
+import { CANON_BY_ID, getBookOrder } from '../data/canon.js';
 import { generateStructuredAi } from './aiProvider.js';
 import { NOTES_COMPARE_SYSTEM_PROMPT } from './goldenRulePrompts.js';
 
@@ -388,7 +388,9 @@ export async function compareUserNotesWithAnalysis(workspaceKey, { referenceKey,
     ? JSON.stringify(analysis.finalReport.sections[0].aiResult.observation).slice(0, 3000)
     : 'No completed IBS report attached; compare directly against the KJV passage text.';
 
+  const maxBookOrder = Math.max(...parsed.bookIds.map((id) => getBookOrder(id) || 66));
   const userPrompt = `Passage: ${parsed.normalizedRef}
+CANONICAL ORDER RULE: Cite only this book and books BEFORE it (Books 1–${maxBookOrder}). Never refer forward to books after Book ${maxBookOrder}.
 KJV Verses:
 ${versesBlock}
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseAndLookupPassage } from './bibleService.js';
+import { isBookIdsAllowedForOrder } from '../data/canon.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const XREF_DIR = path.resolve(__dirname, '../../data/xrefs');
@@ -21,7 +22,7 @@ function loadBookXrefs(bookId) {
   return parsed;
 }
 
-export function lookupCrossReferencesForVerses(verses, limitPerVerse = 6) {
+export function lookupCrossReferencesForVerses(verses, limitPerVerse = 6, { maxBookOrder = null } = {}) {
   if (!fs.existsSync(XREF_DIR)) {
     return {
       available: false,
@@ -33,17 +34,20 @@ export function lookupCrossReferencesForVerses(verses, limitPerVerse = 6) {
   const byVerse = [];
   for (const v of verses) {
     const bookXrefs = loadBookXrefs(v.bookId);
-    const items = (bookXrefs?.[`${v.chapter}:${v.verse}`] || []).slice(0, limitPerVerse);
+    const items = bookXrefs?.[`${v.chapter}:${v.verse}`] || [];
     const enriched = [];
     for (const item of items) {
+      if (enriched.length >= limitPerVerse) break;
       const lookup = parseAndLookupPassage(item.ref);
-      if (lookup.ok) {
-        enriched.push({
-          ref: lookup.normalizedRef,
-          votes: item.votes,
-          kjvText: lookup.verses.map((tv) => `${tv.shortRef} ${tv.text}`).join(' ').slice(0, 420)
-        });
+      if (!lookup.ok) continue;
+      if (maxBookOrder && !isBookIdsAllowedForOrder(lookup.bookIds, maxBookOrder, { allowSameBook: true })) {
+        continue;
       }
+      enriched.push({
+        ref: lookup.normalizedRef,
+        votes: item.votes,
+        kjvText: lookup.verses.map((tv) => `${tv.shortRef} ${tv.text}`).join(' ').slice(0, 420)
+      });
     }
     if (enriched.length > 0) {
       byVerse.push({

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import { getDatabaseHealth } from '../config/db.js';
+import { CANON_BY_ID, getBookOrder, isBookIdsAllowedForOrder } from '../data/canon.js';
 import { AnalysisJob } from '../models/index.js';
 import {
   extractReferenceCandidates,
@@ -530,9 +531,11 @@ async function runJobProcessor(jobId) {
       if (chunk.status === 'completed') continue;
 
       const chunkVerses = verseGroups[i];
+      const maxBookOrder = Math.max(...chunkVerses.map((v) => getBookOrder(v.bookId) || 66));
+      const chunkBookNames = Array.from(new Set(chunkVerses.map((v) => CANON_BY_ID.get(v.bookId)?.name || v.bookId))).join(', ');
       const textStats = analyzePassageText(chunkVerses);
       const stepData = lookupOriginalLanguageForVerses(chunkVerses);
-      const xrefData = lookupCrossReferencesForVerses(chunkVerses, 5);
+      const xrefData = lookupCrossReferencesForVerses(chunkVerses, 5, { maxBookOrder });
 
       const research = await searchTrustedSources(
         `${chunk.label} biblical commentary historical context exegesis`,
@@ -576,6 +579,7 @@ async function runJobProcessor(jobId) {
         : `EXTERNAL RESEARCH UNAVAILABLE (${research.reason}). Say "external research unavailable" and rely strictly on Scripture and supplied STEPBible/cross-reference data.`;
 
       const userPrompt = `PASSAGE RANGE (EXACT BOUNDARIES — DO NOT EXPAND OR SHRINK): ${chunk.label} (${chunkVerses.length} verses)
+CANONICAL ORDER RULE: You are analyzing ${chunkBookNames} (Book ${maxBookOrder} of 66). You may refer ONLY to ${chunkBookNames} and books BEFORE it (Books 1–${maxBookOrder}). NEVER jump forward to cite books after Book ${maxBookOrder} (Books ${maxBookOrder + 1}–66).
 
 EXACT KJV TEXT (1769):
 ${kjvTextBlock}
@@ -608,17 +612,37 @@ Produce a complete, rigorous Mode C Inductive Bible Study analysis (Observation,
         const usedIds = new Set();
         const sanitized = enforceCitationsOnObject(aiRes.data, sourceMap, usedIds);
 
-        // Verify cross-reference targets against KJV and inject exact KJV text server-side
+        // Verify cross-reference targets against KJV, enforce canonical order <= maxBookOrder, and inject exact KJV text server-side
         sanitized.interpretation.crossReferencesAndConnections = (
           sanitized.interpretation.crossReferencesAndConnections || []
-        ).map((item) => {
-          const verified = resolveVerifiedScriptureRef(item.targetRef);
-          return {
-            ...item,
-            targetRef: verified ? verified.ref : item.targetRef,
-            verifiedKjvText: verified ? verified.verses.map((v) => `${v.shortRef} ${v.text}`).join(' ') : null
-          };
-        });
+        )
+          .map((item) => {
+            const verified = resolveVerifiedScriptureRef(item.targetRef);
+            if (verified) {
+              const targetIds = verified.verses.map((v) => v.bookId);
+              if (!isBookIdsAllowedForOrder(targetIds, maxBookOrder, { allowSameBook: true })) {
+                return null;
+              }
+              return {
+                ...item,
+                targetRef: verified.ref,
+                verifiedKjvText: verified.verses.map((v) => `${v.shortRef} ${v.text}`).join(' ')
+              };
+            }
+            const parsedTarget = parseAndLookupPassage(item.targetRef);
+            if (parsedTarget.ok && !isBookIdsAllowedForOrder(parsedTarget.bookIds, maxBookOrder, { allowSameBook: true })) {
+              return null;
+            }
+            const namedOrder = getBookOrder(String(item.targetRef || '').split(/\s+\d/)[0]);
+            if (namedOrder && namedOrder > maxBookOrder) {
+              return null;
+            }
+            return {
+              ...item,
+              verifiedKjvText: null
+            };
+          })
+          .filter(Boolean);
 
         chunk.status = 'completed';
         chunk.textAnalysis = textStats;
@@ -658,10 +682,11 @@ Produce a complete, rigorous Mode C Inductive Bible Study analysis (Observation,
         )
         .join('\n');
 
+      const overallMaxOrder = Math.max(...parsedAll.bookIds.map((id) => getBookOrder(id) || 66));
       try {
         const synRes = await generateStructuredAi({
           systemPrompt: IBS_ANALYSIS_SYSTEM_PROMPT,
-          userPrompt: `Synthesize the completed sections for ${job.normalizedRef} concisely:\n${chunkDigests}`,
+          userPrompt: `Synthesize the completed sections for ${job.normalizedRef} concisely (CANONICAL ORDER RULE: refer only to books 1–${overallMaxOrder}; never jump ahead to later books):\n${chunkDigests}`,
           jsonSchema: SYNTHESIS_JSON_SCHEMA,
           zodSchema: SynthesisSchema,
           preferAnalysisModel: true

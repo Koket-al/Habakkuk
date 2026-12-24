@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createApp } from '../src/app.js';
 import { loadKjvDataset, parseAndLookupPassage } from '../src/services/bibleService.js';
+import { getBookOrder, isBookIdsAllowedForOrder } from '../src/data/canon.js';
 import { analyzePassageText } from '../src/services/textEngine.js';
 import { lookupOriginalLanguageForVerses } from '../src/services/stepService.js';
 import { lookupCrossReferencesForVerses } from '../src/services/xrefService.js';
@@ -20,7 +21,8 @@ import {
 import {
   BOOK_BACKGROUND_SYSTEM_PROMPT,
   QA_SYSTEM_PROMPT,
-  IBS_ANALYSIS_SYSTEM_PROMPT
+  IBS_ANALYSIS_SYSTEM_PROMPT,
+  NOTES_COMPARE_SYSTEM_PROMPT
 } from '../src/services/goldenRulePrompts.js';
 import { previewAnalysisRequest } from '../src/services/ibsAnalysisService.js';
 import { isAllowedOrigin, redactSecrets, sanitizeNoSql } from '../src/middleware/security.js';
@@ -164,8 +166,21 @@ test('3. Text-Analysis Engine: Required Galatians 1:6–9 test, divine names, re
 
 test('4. Golden Rule Prompts, Chat Confirmation Card & Citation Enforcement', () => {
   assert.match(BOOK_BACKGROUND_SYSTEM_PROMPT, /NEVER produce chapter-by-chapter/i);
+  assert.match(BOOK_BACKGROUND_SYSTEM_PROMPT, /BEFORE the book being studied/i);
   assert.match(QA_SYSTEM_PROMPT, /NEVER convert a question into a full Inductive Bible Study/i);
+  assert.match(QA_SYSTEM_PROMPT, /NEVER go forward/i);
   assert.match(IBS_ANALYSIS_SYSTEM_PROMPT, /context, outside your range/);
+  assert.match(IBS_ANALYSIS_SYSTEM_PROMPT, /NO FORWARD BOOKS RULE/i);
+  assert.match(NOTES_COMPARE_SYSTEM_PROMPT, /Do not refer forward to later books/i);
+
+  // Canonical order helper checks (studying Habakkuk, book 35 of 66)
+  assert.equal(getBookOrder('Habakkuk'), 35);
+  assert.equal(isBookIdsAllowedForOrder(['GEN'], 35), true);
+  assert.equal(isBookIdsAllowedForOrder(['ISA'], 35), true);
+  assert.equal(isBookIdsAllowedForOrder(['HAB'], 35, { allowSameBook: true }), true);
+  assert.equal(isBookIdsAllowedForOrder(['HAB'], 35, { allowSameBook: false }), false);
+  assert.equal(isBookIdsAllowedForOrder(['ROM'], 35), false);
+  assert.equal(isBookIdsAllowedForOrder(['REV'], 35), false);
 
   const preview = previewAnalysisRequest({
     chatMessage: 'I have finished studying Galatians 1:1–10. Conduct a comprehensive IBS study.'
@@ -232,6 +247,21 @@ test('5. STEPBible & OpenBible Data Verification (if compiled)', () => {
     const xr = lookupCrossReferencesForVerses(gen11.verses);
     assert.equal(xr.available, true);
     assert.ok(xr.byVerse[0].references.length > 0);
+
+    // Progressive revelation cross-reference cap: studying Habakkuk 2:4 (order 35) must NEVER include books after Habakkuk (e.g. Romans 45)
+    const hab24 = parseAndLookupPassage('Habakkuk 2:4');
+    const xrEarlierOnly = lookupCrossReferencesForVerses(hab24.verses, 6, { maxBookOrder: 35 });
+    for (const group of xrEarlierOnly.byVerse) {
+      for (const target of group.references) {
+        const parsedTarget = parseAndLookupPassage(target.ref);
+        assert.equal(parsedTarget.ok, true);
+        assert.equal(
+          isBookIdsAllowedForOrder(parsedTarget.bookIds, 35, { allowSameBook: true }),
+          true,
+          `Unexpected forward book in cross-references: ${target.ref}`
+        );
+      }
+    }
   }
 });
 
