@@ -693,10 +693,31 @@ Produce a complete, rigorous Mode C Inductive Bible Study analysis (Observation,
 }
 
 export async function startAnalysisJob(workspaceKey, { referenceInput, defaultBookId = null }) {
+  if (typeof referenceInput !== 'string' || !referenceInput.trim()) {
+    const err = new Error('Please provide a Scripture reference range.');
+    err.status = 400;
+    throw err;
+  }
   const parsed = parseAndLookupPassage(referenceInput, defaultBookId);
   if (!parsed.ok) {
     const err = new Error(parsed.error);
     err.status = 400;
+    throw err;
+  }
+
+  // Prevent flooding one workspace with unbounded concurrent background jobs
+  let activeCount = Array.from(memoryJobs.values()).filter(
+    (j) => j.workspaceKey === workspaceKey && (j.status === 'queued' || j.status === 'running')
+  ).length;
+  if (getDatabaseHealth().connected) {
+    activeCount += await AnalysisJob.countDocuments({
+      workspaceKey,
+      status: { $in: ['queued', 'running'] }
+    });
+  }
+  if (activeCount >= 2) {
+    const err = new Error('Up to 2 IBS analyses can run simultaneously in a workspace. Please wait for a running analysis to finish.');
+    err.status = 429;
     throw err;
   }
 

@@ -259,7 +259,7 @@ Answer directly and thoroughly (Mode B Q&A only; NEVER turn this into a full IBS
       const updated = await QaSession.findOneAndUpdate(
         { _id: session._id, workspaceKey },
         { $push: { messages: { $each: [userMessage, assistantMessage] } } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       return updated;
     }

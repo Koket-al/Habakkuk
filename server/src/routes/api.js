@@ -149,14 +149,21 @@ apiRouter.get('/workspace', asyncRoute(async (req, res) => {
   res.json(summary);
 }));
 
-apiRouter.patch('/workspace', asyncRoute(async (req, res) => {
-  const updated = await updateWorkspaceState(req.workspaceKey, req.body || {});
-  res.json({ workspace: updated });
+apiRouter.patch('/workspace', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    return res.status(400).json({ error: 'Workspace update payload must be a JSON object.' });
+  }
+  const updated = await updateWorkspaceState(req.workspaceKey, req.body);
+  return res.json({ workspace: updated });
 }));
 
 // Mode A: Book Background ONLY
 apiRouter.get('/background/:bookId', asyncRoute(async (req, res) => {
-  const saved = await getSavedBookBackground(req.workspaceKey, req.params.bookId);
+  const bookId = String(req.params.bookId || '').trim();
+  if (!/^[A-Za-z0-9]{2,10}$/.test(bookId)) {
+    return res.status(400).json({ error: 'Invalid book ID format.' });
+  }
+  const saved = await getSavedBookBackground(req.workspaceKey, bookId);
   if (!saved) {
     return res.status(404).json({ error: 'Book background has not been generated yet.' });
   }
@@ -164,14 +171,21 @@ apiRouter.get('/background/:bookId', asyncRoute(async (req, res) => {
 }));
 
 apiRouter.post('/background', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
-  const bookId = String(req.body?.bookId || '').trim();
+  const bookId = typeof req.body?.bookId === 'string' ? req.body.bookId.trim() : '';
+  if (!bookId || !/^[A-Za-z0-9]{2,10}$/.test(bookId)) {
+    return res.status(400).json({ error: 'Valid bookId is required.' });
+  }
   const regenerate = Boolean(req.body?.regenerate);
   const result = await generateOrLoadBookBackground(req.workspaceKey, bookId, { regenerate });
   res.json(result);
 }));
 
 apiRouter.delete('/background/:bookId', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
-  const deleted = await deleteBookBackground(req.workspaceKey, req.params.bookId);
+  const bookId = String(req.params.bookId || '').trim();
+  if (!/^[A-Za-z0-9]{2,10}$/.test(bookId)) {
+    return res.status(400).json({ error: 'Invalid book ID format.' });
+  }
+  const deleted = await deleteBookBackground(req.workspaceKey, bookId);
   if (!deleted) return res.status(404).json({ error: 'Book background not found.' });
   return res.json({ ok: true });
 }));
@@ -198,15 +212,18 @@ apiRouter.delete('/ask/:sessionId', workspaceWriteRateLimiter, asyncRoute(async 
 
 apiRouter.post('/ask', workspaceAiRateLimiter, asyncRoute(async (req, res) => {
   const { sessionId, bookId, passageRef, question } = req.body || {};
-  if (String(question || '').length > 2000) {
-    return res.status(400).json({ error: 'Question must be 2,000 characters or fewer.' });
+  if (typeof question !== 'string' || !question.trim() || question.length > 2000) {
+    return res.status(400).json({ error: 'Question must be a non-empty string of 2,000 characters or fewer.' });
   }
-  if (String(passageRef || '').length > 200) {
+  if (passageRef !== undefined && passageRef !== null && (typeof passageRef !== 'string' || passageRef.length > 200)) {
     return res.status(400).json({ error: 'Passage reference must be 200 characters or fewer.' });
+  }
+  if (sessionId !== undefined && sessionId !== null && (typeof sessionId !== 'string' || sessionId.length > 80)) {
+    return res.status(400).json({ error: 'Invalid sessionId.' });
   }
   const session = await askStudyQuestion(req.workspaceKey, {
     sessionId,
-    bookId,
+    bookId: typeof bookId === 'string' ? bookId : null,
     passageRef,
     question
   });
@@ -267,24 +284,41 @@ apiRouter.delete('/analyses/:id', workspaceWriteRateLimiter, asyncRoute(async (r
 }));
 
 apiRouter.patch('/analyses/:id/remove-item', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
-  const updated = await removeAnalysisItem(req.workspaceKey, req.params.id, req.body || {});
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.scope !== 'string') {
+    return res.status(400).json({ error: 'Invalid item removal payload.' });
+  }
+  const updated = await removeAnalysisItem(req.workspaceKey, req.params.id, body);
   return res.json({ analysis: updated });
 }));
 
 // Study Notes, Compare, History, Export, Import
 apiRouter.get('/notes', asyncRoute(async (req, res) => {
-  const bookId = req.query.bookId ? String(req.query.bookId) : null;
+  const bookId = typeof req.query.bookId === 'string' && /^[A-Za-z0-9]{2,10}$/.test(req.query.bookId.trim())
+    ? req.query.bookId.trim()
+    : null;
   const notes = await listStudyNotes(req.workspaceKey, bookId);
   res.json({ notes });
 }));
 
 apiRouter.put('/notes', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
-  const note = await upsertStudyNote(req.workspaceKey, req.body || {});
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    return res.status(400).json({ error: 'Study note payload must be a JSON object.' });
+  }
+  const note = await upsertStudyNote(req.workspaceKey, req.body);
   res.json({ note });
 }));
 
 apiRouter.delete('/notes', workspaceWriteRateLimiter, asyncRoute(async (req, res) => {
-  const referenceKey = String(req.query.referenceKey || req.body?.referenceKey || '').trim();
+  const rawKey = typeof req.query.referenceKey === 'string'
+    ? req.query.referenceKey
+    : typeof req.body?.referenceKey === 'string'
+      ? req.body.referenceKey
+      : '';
+  const referenceKey = rawKey.trim();
+  if (!referenceKey || referenceKey.length > 200) {
+    return res.status(400).json({ error: 'Valid referenceKey is required.' });
+  }
   const deleted = await deleteStudyNote(req.workspaceKey, referenceKey);
   if (!deleted) return res.status(404).json({ error: 'Study note not found.' });
   return res.json({ ok: true });

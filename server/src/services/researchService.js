@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import dns from 'node:dns';
+import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -31,20 +33,56 @@ function matchTrustedDomain(urlString, registry) {
   }
 }
 
-function isSafePublicHttpsUrl(urlString) {
+export function isPrivateOrReservedIp(rawIp) {
+  const ip = String(rawIp || '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (!ip) return true;
+  if (ip === '::' || ip === '::1') return true;
+  if (ip.startsWith('::ffff:')) {
+    const tail = ip.slice(7);
+    if (net.isIPv4(tail)) {
+      return isPrivateOrReservedIp(tail);
+    }
+    const hexMatch = tail.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (hexMatch) {
+      const hi = Number.parseInt(hexMatch[1], 16);
+      const lo = Number.parseInt(hexMatch[2], 16);
+      return isPrivateOrReservedIp(`${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`);
+    }
+    return true;
+  }
+  if (net.isIPv6(ip)) {
+    // Block unique local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8)
+    const firstWord = Number.parseInt(ip.split(':')[0] || '0', 16);
+    if ((firstWord & 0xfe00) === 0xfc00) return true;
+    if ((firstWord & 0xffc0) === 0xfe80) return true;
+    if ((firstWord & 0xff00) === 0xff00) return true;
+    return false;
+  }
+  if (net.isIPv4(ip)) {
+    const octets = ip.split('.').map((n) => Number.parseInt(n, 10));
+    if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127) return true; // current/private/loopback
+    if (a === 169 && b === 254) return true; // cloud metadata & link-local
+    if (a === 172 && b >= 16 && b <= 31) return true; // private RFC1918
+    if (a === 192 && b === 168) return true; // private RFC1918
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT RFC6598
+    if (a >= 224) return true; // multicast/reserved
+    return false;
+  }
+  return false;
+}
+
+export function isSafePublicHttpsUrl(urlString) {
   try {
     const parsed = new URL(urlString);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const h = parsed.hostname.toLowerCase();
-    if (
-      h === 'localhost' ||
-      h === '127.0.0.1' ||
-      h === '::1' ||
-      h.startsWith('10.') ||
-      h.startsWith('192.168.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
-      h.endsWith('.local')
-    ) {
+    if (parsed.username || parsed.password) return false;
+    const h = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) {
+      return false;
+    }
+    if (net.isIP(h) && isPrivateOrReservedIp(h)) {
       return false;
     }
     return true;
@@ -53,30 +91,60 @@ function isSafePublicHttpsUrl(urlString) {
   }
 }
 
+async function assertPublicRoutableHost(urlString) {
+  if (!isSafePublicHttpsUrl(urlString)) return false;
+  const hostname = new URL(urlString).hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(hostname)) {
+    return !isPrivateOrReservedIp(hostname);
+  }
+  try {
+    const resolved = await dns.promises.lookup(hostname, { all: true });
+    if (!resolved || resolved.length === 0) return false;
+    return resolved.every((entry) => !isPrivateOrReservedIp(entry.address));
+  } catch {
+    return false;
+  }
+}
+
+async function safeFetchPublicUrl(initialUrl, method) {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= 2; hop += 1) {
+    if (!(await assertPublicRoutableHost(currentUrl))) {
+      return null;
+    }
+    const res = await fetch(currentUrl, {
+      method,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(4500),
+      headers: {
+        'User-Agent': 'BereanDesk-IBS-Verifier/1.0',
+        ...(method === 'GET' ? { Range: 'bytes=0-1024' } : {})
+      }
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      if (!location) return res;
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+    return res;
+  }
+  return null;
+}
+
 export async function verifyUrlOpens(url) {
   if (!isSafePublicHttpsUrl(url)) {
     return { opens: false, status: 0 };
   }
   try {
-    const headRes = await fetch(url, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(4500),
-      headers: { 'User-Agent': 'BereanDesk-IBS-Verifier/1.0' }
-    });
+    const headRes = await safeFetchPublicUrl(url, 'HEAD');
+    if (!headRes) return { opens: false, status: 0 };
     if (headRes.ok || (headRes.status >= 200 && headRes.status < 400)) {
       return { opens: true, status: headRes.status };
     }
     if (headRes.status === 403 || headRes.status === 405) {
-      const getRes = await fetch(url, {
-        method: 'GET',
-        redirect: 'follow',
-        signal: AbortSignal.timeout(4500),
-        headers: {
-          'User-Agent': 'BereanDesk-IBS-Verifier/1.0',
-          Range: 'bytes=0-1024'
-        }
-      });
+      const getRes = await safeFetchPublicUrl(url, 'GET');
+      if (!getRes) return { opens: false, status: 0 };
       return { opens: getRes.ok || (getRes.status >= 200 && getRes.status < 400), status: getRes.status };
     }
     return { opens: false, status: headRes.status };

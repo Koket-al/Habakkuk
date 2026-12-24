@@ -114,51 +114,75 @@ export async function updateWorkspaceState(workspaceKey, patch) {
     if (patch.deleteQuestionId) {
       return Workspace.findOneAndUpdate(
         { workspaceKey },
-        { $pull: { unresolvedQuestions: { id: String(patch.deleteQuestionId) } } },
-        { new: true }
+        { $pull: { unresolvedQuestions: { id: String(patch.deleteQuestionId).slice(0, 80) } } },
+        { returnDocument: 'after' }
       ).lean();
     }
     if (patch.deleteDiscoveryId) {
       return Workspace.findOneAndUpdate(
         { workspaceKey },
-        { $pull: { discoveries: { id: String(patch.deleteDiscoveryId) } } },
-        { new: true }
+        { $pull: { discoveries: { id: String(patch.deleteDiscoveryId).slice(0, 80) } } },
+        { returnDocument: 'after' }
       ).lean();
     }
     if (patch.addCompletedPassage) {
+      if (typeof patch.addCompletedPassage !== 'string') {
+        const err = new Error('Completed passage reference must be a string.');
+        err.status = 400;
+        throw err;
+      }
       const p = parseAndLookupPassage(patch.addCompletedPassage);
       if (p.ok) {
         update.$push = {
           completedPassages: {
-            referenceKey: p.normalizedRef,
-            normalizedRef: p.normalizedRef,
-            bookId: p.bookIds[0] || ''
+            $each: [{
+              referenceKey: p.normalizedRef,
+              normalizedRef: p.normalizedRef,
+              bookId: p.bookIds[0] || ''
+            }],
+            $slice: -500
           }
         };
       }
     }
     if (patch.addDiscovery) {
+      if (typeof patch.addDiscovery !== 'object' || !String(patch.addDiscovery.note || '').trim()) {
+        const err = new Error('Discovery note must be a non-empty string.');
+        err.status = 400;
+        throw err;
+      }
       update.$push = {
         ...(update.$push || {}),
         discoveries: {
-          id: crypto.randomUUID(),
-          bookId: String(patch.addDiscovery.bookId || '').toUpperCase(),
-          ref: String(patch.addDiscovery.ref || '').slice(0, 80),
-          note: String(patch.addDiscovery.note || '').slice(0, 2000),
-          createdAt: new Date()
+          $each: [{
+            id: crypto.randomUUID(),
+            bookId: String(patch.addDiscovery.bookId || '').toUpperCase().slice(0, 10),
+            ref: String(patch.addDiscovery.ref || '').slice(0, 80),
+            note: String(patch.addDiscovery.note || '').slice(0, 2000),
+            createdAt: new Date()
+          }],
+          $slice: -500
         }
       };
     }
     if (patch.addUnresolvedQuestion) {
+      if (typeof patch.addUnresolvedQuestion !== 'object' || !String(patch.addUnresolvedQuestion.question || '').trim()) {
+        const err = new Error('Question text must be a non-empty string.');
+        err.status = 400;
+        throw err;
+      }
       update.$push = {
         ...(update.$push || {}),
         unresolvedQuestions: {
-          id: crypto.randomUUID(),
-          bookId: String(patch.addUnresolvedQuestion.bookId || '').toUpperCase(),
-          ref: String(patch.addUnresolvedQuestion.ref || '').slice(0, 80),
-          question: String(patch.addUnresolvedQuestion.question || '').slice(0, 1000),
-          resolved: false,
-          createdAt: new Date()
+          $each: [{
+            id: crypto.randomUUID(),
+            bookId: String(patch.addUnresolvedQuestion.bookId || '').toUpperCase().slice(0, 10),
+            ref: String(patch.addUnresolvedQuestion.ref || '').slice(0, 80),
+            question: String(patch.addUnresolvedQuestion.question || '').slice(0, 1000),
+            resolved: false,
+            createdAt: new Date()
+          }],
+          $slice: -500
         }
       };
     }
@@ -173,7 +197,7 @@ export async function updateWorkspaceState(workspaceKey, patch) {
         }
       }
     }
-    return Workspace.findOneAndUpdate({ workspaceKey }, update, { upsert: true, new: true }).lean();
+    return Workspace.findOneAndUpdate({ workspaceKey }, update, { upsert: true, returnDocument: 'after' }).lean();
   }
 
   const ws = getOrCreateMemWorkspace(workspaceKey);
@@ -195,10 +219,35 @@ export async function updateWorkspaceState(workspaceKey, patch) {
     ws.discoveries = ws.discoveries.filter((d) => d.id !== patch.deleteDiscoveryId);
   }
   if (patch.addDiscovery) {
-    ws.discoveries.push({ id: crypto.randomUUID(), ...patch.addDiscovery, createdAt: new Date().toISOString() });
+    if (typeof patch.addDiscovery !== 'object' || !String(patch.addDiscovery.note || '').trim()) {
+      const err = new Error('Discovery note must be a non-empty string.');
+      err.status = 400;
+      throw err;
+    }
+    ws.discoveries.push({
+      id: crypto.randomUUID(),
+      bookId: String(patch.addDiscovery.bookId || '').toUpperCase().slice(0, 10),
+      ref: String(patch.addDiscovery.ref || '').slice(0, 80),
+      note: String(patch.addDiscovery.note || '').slice(0, 2000),
+      createdAt: new Date().toISOString()
+    });
+    if (ws.discoveries.length > 500) ws.discoveries = ws.discoveries.slice(-500);
   }
   if (patch.addUnresolvedQuestion) {
-    ws.unresolvedQuestions.push({ id: crypto.randomUUID(), ...patch.addUnresolvedQuestion, resolved: false, createdAt: new Date().toISOString() });
+    if (typeof patch.addUnresolvedQuestion !== 'object' || !String(patch.addUnresolvedQuestion.question || '').trim()) {
+      const err = new Error('Question text must be a non-empty string.');
+      err.status = 400;
+      throw err;
+    }
+    ws.unresolvedQuestions.push({
+      id: crypto.randomUUID(),
+      bookId: String(patch.addUnresolvedQuestion.bookId || '').toUpperCase().slice(0, 10),
+      ref: String(patch.addUnresolvedQuestion.ref || '').slice(0, 80),
+      question: String(patch.addUnresolvedQuestion.question || '').slice(0, 1000),
+      resolved: false,
+      createdAt: new Date().toISOString()
+    });
+    if (ws.unresolvedQuestions.length > 500) ws.unresolvedQuestions = ws.unresolvedQuestions.slice(-500);
   }
   return ws;
 }
@@ -215,7 +264,12 @@ export async function listStudyNotes(workspaceKey, bookId = null) {
 }
 
 export async function upsertStudyNote(workspaceKey, payload) {
-  const parsed = parseAndLookupPassage(payload.reference, payload.bookId || null);
+  if (!payload || typeof payload.reference !== 'string') {
+    const err = new Error('Passage reference must be a string.');
+    err.status = 400;
+    throw err;
+  }
+  const parsed = parseAndLookupPassage(payload.reference, typeof payload.bookId === 'string' ? payload.bookId : null);
   if (!parsed.ok) {
     const err = new Error(parsed.error);
     err.status = 400;
@@ -238,7 +292,7 @@ export async function upsertStudyNote(workspaceKey, payload) {
     return StudyNote.findOneAndUpdate(
       { workspaceKey, referenceKey: data.referenceKey },
       { $set: data },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     ).lean();
   }
 
@@ -417,6 +471,18 @@ export async function exportWorkspaceData(workspaceKey) {
   };
 }
 
+const SafeImportSourceSchema = z.object({
+  id: z.string().max(10).optional(),
+  displayId: z.string().max(10).optional(),
+  title: z.string().max(300).optional(),
+  url: z.string().max(800).refine((u) => /^https?:\/\//i.test(u), 'Must be http/https URL').optional(),
+  institution: z.string().max(120).optional(),
+  category: z.string().max(120).optional(),
+  excerpt: z.string().max(1200).optional(),
+  excerptNote: z.string().max(400).optional(),
+  linkVerified: z.boolean().optional()
+});
+
 const ImportPayloadSchema = z.object({
   schemaVersion: z.string().max(20),
   data: z.object({
@@ -427,7 +493,7 @@ const ImportPayloadSchema = z.object({
       normalizedRef: z.string().max(150),
       bookId: z.string().max(10).optional().default(''),
       completedAt: z.any().optional()
-    })).max(1000).optional().default([]),
+    })).max(500).optional().default([]),
     unresolvedQuestions: z.array(z.object({
       id: z.string().max(80).optional(),
       bookId: z.string().max(10).optional().default(''),
@@ -435,27 +501,19 @@ const ImportPayloadSchema = z.object({
       question: z.string().max(1000),
       resolved: z.boolean().optional().default(false),
       createdAt: z.any().optional()
-    })).max(1000).optional().default([]),
+    })).max(500).optional().default([]),
     discoveries: z.array(z.object({
       id: z.string().max(80).optional(),
       bookId: z.string().max(10).optional().default(''),
       ref: z.string().max(120).optional().default(''),
       note: z.string().max(2000),
       createdAt: z.any().optional()
-    })).max(1000).optional().default([]),
+    })).max(500).optional().default([]),
     backgrounds: z.array(z.object({
       bookId: z.string().max(10),
       bookName: z.string().max(60),
-      report: z.record(z.any()),
-      sources: z.array(z.object({
-        id: z.string().max(10).optional(),
-        title: z.string().max(300).optional(),
-        url: z.string().max(800).refine((u) => /^https?:\/\//i.test(u), 'Must be http/https URL').optional(),
-        institution: z.string().max(120).optional(),
-        excerpt: z.string().max(1200).optional(),
-        excerptNote: z.string().max(400).optional(),
-        linkVerified: z.boolean().optional()
-      })).max(30).optional().default([]),
+      report: z.record(z.string(), z.any()),
+      sources: z.array(SafeImportSourceSchema).max(30).optional().default([]),
       researchStatus: z.string().max(40).optional().default('ok'),
       modelUsed: z.string().max(80).optional().default('')
     })).max(66).optional().default([]),
@@ -479,9 +537,13 @@ const ImportPayloadSchema = z.object({
       fallbackUsed: z.boolean().optional().default(false),
       totalChunks: z.number().int().min(1).max(200).optional().default(1),
       completedChunks: z.number().int().min(0).max(200).optional().default(0),
-      chunks: z.array(z.record(z.any())).max(200).optional().default([]),
-      synthesis: z.record(z.any()).nullable().optional(),
-      finalReport: z.record(z.any()).nullable().optional()
+      chunks: z.array(z.object({
+        sources: z.array(SafeImportSourceSchema).max(30).optional().default([])
+      }).passthrough()).max(200).optional().default([]),
+      synthesis: z.record(z.string(), z.any()).nullable().optional(),
+      finalReport: z.object({
+        sources: z.array(SafeImportSourceSchema).max(60).optional().default([])
+      }).passthrough().nullable().optional()
     })).max(500).optional().default([]),
     qaSessions: z.array(z.object({
       bookId: z.string().max(10).nullable().optional(),
@@ -489,9 +551,9 @@ const ImportPayloadSchema = z.object({
       messages: z.array(z.object({
         role: z.enum(['user', 'assistant']),
         content: z.string().max(20000),
-        structuredAnswer: z.record(z.any()).nullable().optional(),
+        structuredAnswer: z.record(z.string(), z.any()).nullable().optional(),
         verifiedScripture: z.array(z.any()).max(40).optional().default([]),
-        sources: z.array(z.any()).max(30).optional().default([]),
+        sources: z.array(SafeImportSourceSchema).max(30).optional().default([]),
         researchStatus: z.string().max(40).optional().default('ok'),
         modelUsed: z.string().max(80).optional().default('')
       })).max(200)
@@ -516,7 +578,8 @@ export async function importWorkspaceData(workspaceKey, rawJson) {
 
   if (!getDatabaseHealth().connected) {
     const ws = getOrCreateMemWorkspace(workspaceKey);
-    ws.activeBookId = d.activeBookId || null;
+    ws.activeBookId = d.activeBookId ? d.activeBookId.toUpperCase() : null;
+    ws.studyingBooks = (d.studyingBooks || []).map((id) => id.toUpperCase()).filter((id) => CANON_BY_ID.has(id));
     ws.completedPassages = d.completedPassages;
     ws.unresolvedQuestions = d.unresolvedQuestions;
     ws.discoveries = d.discoveries;

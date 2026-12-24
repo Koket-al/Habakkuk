@@ -56,12 +56,24 @@ export function sanitizeNoSql(value) {
   return value;
 }
 
+function normalizeFlatQuery(queryObj) {
+  const clean = sanitizeNoSql(queryObj);
+  if (!clean || typeof clean !== 'object') return clean;
+  for (const [k, v] of Object.entries(clean)) {
+    // Prevent HTTP parameter pollution (`?ref=a&ref=b` becoming an array)
+    if (Array.isArray(v)) {
+      clean[k] = typeof v[0] === 'string' ? v[0] : '';
+    }
+  }
+  return clean;
+}
+
 export function noSqlSanitizeMiddleware(req, _res, next) {
   if (req.body && typeof req.body === 'object') {
     req.body = sanitizeNoSql(req.body);
   }
   if (req.query && typeof req.query === 'object') {
-    req.query = sanitizeNoSql(req.query);
+    req.query = normalizeFlatQuery(req.query);
   }
   if (req.params && typeof req.params === 'object') {
     req.params = sanitizeNoSql(req.params);
@@ -128,18 +140,27 @@ export const workspaceWriteRateLimiter = rateLimit({
   }
 });
 
-function redactSecrets(text) {
+export function redactSecrets(text) {
   return String(text || '')
-    .replace(/([?&](?:key|apiKey|token)=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]');
+    .replace(/([?&](?:key|apiKey|token|password|secret)=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._-]+/gi, '$1[REDACTED]')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'`]+/gi, 'mongodb://[REDACTED]')
+    .replace(/\bAIza[A-Za-z0-9_-]{16,}\b/g, '[REDACTED_GEMINI_KEY]')
+    .replace(/\btvly-[A-Za-z0-9_-]{8,}\b/gi, '[REDACTED_TAVILY_KEY]');
 }
 
 export function errorHandler(err, _req, res, _next) {
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Malformed JSON request body.' });
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request payload exceeds size limit.' });
+  }
   const status = err.status || err.statusCode || 500;
   if (status >= 500) {
     console.error('[server error]', redactSecrets(err.message));
   }
-  res.status(status).json({
+  return res.status(status).json({
     error: status === 403 && err.message?.includes('CORS')
       ? 'Origin not allowed by CORS'
       : status >= 500

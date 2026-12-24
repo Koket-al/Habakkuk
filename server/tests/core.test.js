@@ -13,6 +13,8 @@ import { lookupOriginalLanguageForVerses } from '../src/services/stepService.js'
 import { lookupCrossReferencesForVerses } from '../src/services/xrefService.js';
 import {
   enforceCitationsOnObject,
+  isPrivateOrReservedIp,
+  isSafePublicHttpsUrl,
   loadTrustedRegistry
 } from '../src/services/researchService.js';
 import {
@@ -21,7 +23,7 @@ import {
   IBS_ANALYSIS_SYSTEM_PROMPT
 } from '../src/services/goldenRulePrompts.js';
 import { previewAnalysisRequest } from '../src/services/ibsAnalysisService.js';
-import { isAllowedOrigin, sanitizeNoSql } from '../src/middleware/security.js';
+import { isAllowedOrigin, redactSecrets, sanitizeNoSql } from '../src/middleware/security.js';
 import { formatAiErrorMessage } from '../src/services/aiProvider.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -463,6 +465,103 @@ test('8. Explicit Studying-Space Opt-In & Workspace/Note Delete Endpoints', asyn
       headers: { 'X-Workspace-Key': wk }
     });
     assert.equal(delAgain.status, 404);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
+test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Nested Import XSS', async () => {
+  // SSRF / Private IP checks
+  assert.equal(isSafePublicHttpsUrl('http://127.0.0.1:8080/'), false);
+  assert.equal(isSafePublicHttpsUrl('http://169.254.169.254/latest/meta-data/'), false);
+  assert.equal(isSafePublicHttpsUrl('http://[::ffff:127.0.0.1]/'), false);
+  assert.equal(isSafePublicHttpsUrl('https://user:pass@tyndalehouse.com/'), false);
+  assert.equal(isSafePublicHttpsUrl('https://metadata.google.internal/'), false);
+  assert.equal(isSafePublicHttpsUrl('https://www.stepbible.org/'), true);
+  assert.equal(isPrivateOrReservedIp('100.64.0.1'), true);
+  assert.equal(isPrivateOrReservedIp('fe80::1'), true);
+  assert.equal(isPrivateOrReservedIp('8.8.8.8'), false);
+
+  // Secret redaction
+  const leaked = redactSecrets(
+    'URI mongodb+srv://admin:SuperSecretPass@cluster0.example.mongodb.net/ibs AIzaSyFakeGoogleKey1234567890 tvly-devSecretKey9988'
+  );
+  assert.doesNotMatch(leaked, /SuperSecretPass|AIzaSyFakeGoogleKey|tvly-devSecretKey/);
+
+  const { server, baseUrl } = await startTestServer();
+  const wk = crypto.randomUUID();
+  try {
+    // Hardened HTTP security headers
+    const hRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(hRes.headers.get('x-powered-by'), null);
+    assert.equal(hRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(hRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(hRes.headers.get('referrer-policy'), 'no-referrer');
+
+    // HTTP Parameter Pollution normalized to single string
+    const hppRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&ref=${encodeURIComponent('Revelation 1:1')}`);
+    assert.equal(hppRes.status, 200);
+    const hppData = await hppRes.json();
+    assert.equal(hppData.normalizedRef, 'Genesis 1:1');
+
+    // Malformed JSON returns clean 400
+    const badJson = await fetch(`${baseUrl}/api/workspace`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: '{"badJson": '
+    });
+    assert.equal(badJson.status, 400);
+    const badJsonBody = await badJson.json();
+    assert.equal(badJsonBody.error, 'Malformed JSON request body.');
+
+    // Reject invalid :bookId param & non-string note reference
+    assert.equal((await fetch(`${baseUrl}/api/background/bad$id`, { headers: { 'X-Workspace-Key': wk } })).status, 400);
+    assert.equal(
+      (await fetch(`${baseUrl}/api/notes`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+        body: JSON.stringify({ reference: { invalid: true }, userObservations: 'x' })
+      })).status,
+      400
+    );
+
+    // Reject nested javascript: URL inside imported Q&A sessions or analyses
+    const nestedXss = await fetch(`${baseUrl}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({
+        schemaVersion: '1.0',
+        data: {
+          qaSessions: [{
+            title: 'Test',
+            messages: [{
+              role: 'assistant',
+              content: 'Answer',
+              sources: [{ title: 'XSS', url: 'javascript:alert(document.cookie)' }]
+            }]
+          }]
+        }
+      })
+    });
+    assert.equal(nestedXss.status, 400);
+
+    const nestedAnalysisXss = await fetch(`${baseUrl}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wk },
+      body: JSON.stringify({
+        schemaVersion: '1.0',
+        data: {
+          analyses: [{
+            referenceInput: 'Galatians 1:1',
+            normalizedRef: 'Galatians 1:1',
+            finalReport: {
+              sources: [{ title: 'XSS', url: 'javascript:alert(1)' }]
+            }
+          }]
+        }
+      })
+    });
+    assert.equal(nestedAnalysisXss.status, 400);
   } finally {
     await new Promise((r) => server.close(r));
   }

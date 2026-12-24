@@ -314,7 +314,7 @@ Remember: NO verse-by-verse observations, NO passage interpretation, NO personal
     await BookBackground.findOneAndUpdate(
       { workspaceKey, bookId: cleanId },
       { $set: docData },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   } else {
     memoryBackgrounds.set(`${workspaceKey}:${cleanId}`, docData);
