@@ -7,23 +7,42 @@ import {
   Download,
   KeyRound,
   Plus,
-  RefreshCw,
+  Save,
   Trash2,
-  Upload
+  Upload,
+  UserCheck
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest, isValidUuid } from '../utils/api.js';
 
 export default function HistorySettingsPage() {
-  const { workspaceKey, books, switchWorkspaceKey, rotateWorkspaceKey, setWakingUp } = useWorkspace();
+  const {
+    workspaceKey,
+    savedKeys,
+    maxSavedKeys,
+    activeWorkspaceProfile,
+    books,
+    switchWorkspaceKey,
+    rotateWorkspaceKey,
+    renameWorkspaceProfile,
+    removeWorkspaceKey,
+    setWakingUp
+  } = useWorkspace();
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState('');
+  const [renameInput, setRenameInput] = useState(activeWorkspaceProfile?.username || '');
+  const [newKeyNameInput, setNewKeyNameInput] = useState('');
   const [existingKeyInput, setExistingKeyInput] = useState('');
+  const [existingKeyNameInput, setExistingKeyNameInput] = useState('');
   const [newQuestion, setNewQuestion] = useState('');
   const [newDiscovery, setNewDiscovery] = useState('');
+
+  useEffect(() => {
+    setRenameInput(activeWorkspaceProfile?.username || '');
+  }, [activeWorkspaceProfile?.key, activeWorkspaceProfile?.username]);
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -42,19 +61,53 @@ export default function HistorySettingsPage() {
     loadHistory();
   }, [workspaceKey, loadHistory]);
 
-  function handleCopyKey() {
-    navigator.clipboard.writeText(workspaceKey);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  function handleCopyKey(targetKey = workspaceKey) {
+    navigator.clipboard.writeText(targetKey);
+    setCopiedKey(targetKey);
+    setTimeout(() => setCopiedKey(''), 2000);
+  }
+
+  function handleSaveUsername(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      renameWorkspaceProfile(workspaceKey, renameInput);
+      setStatusMsg('Updated workspace username.');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function handleCreateNewKey(e) {
+    e.preventDefault();
+    setError('');
+    try {
+      const res = rotateWorkspaceKey(newKeyNameInput);
+      setNewKeyNameInput('');
+      setStatusMsg(`Created new workspace "${res.username}". Previous keys remain saved below.`);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   function handleUseExistingKey(e) {
     e.preventDefault();
     setError('');
     try {
-      switchWorkspaceKey(existingKeyInput);
+      switchWorkspaceKey(existingKeyInput, existingKeyNameInput);
       setExistingKeyInput('');
+      setExistingKeyNameInput('');
       setStatusMsg('Switched to your existing workspace key.');
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function handleRemoveSavedKey(key) {
+    setError('');
+    try {
+      removeWorkspaceKey(key);
+      setStatusMsg('Removed saved key from this browser (cloud data remains under its UUID).');
     } catch (err) {
       setError(err.message);
     }
@@ -255,10 +308,31 @@ export default function HistorySettingsPage() {
 
       {/* Workspace Key & Export/Import */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px' }}>
-        <div className="nb-card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', fontWeight: 800 }}>
-            <KeyRound size={18} /> Active Workspace Key
+        <div className="nb-card" style={{ display: 'grid', gap: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
+              <KeyRound size={18} /> Active Workspace Key ({activeWorkspaceProfile.username})
+            </div>
+            <span className="nb-pill nb-pill-green">
+              {savedKeys.length}/{maxSavedKeys} Saved Keys
+            </span>
           </div>
+
+          <form onSubmit={handleSaveUsername} style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="nb-input"
+              style={{ flex: 1, minWidth: '160px', padding: '7px 10px' }}
+              maxLength={24}
+              placeholder="Workspace username..."
+              value={renameInput}
+              onChange={(e) => setRenameInput(e.target.value)}
+            />
+            <button type="submit" className="nb-btn nb-btn-sm">
+              <Save size={13} /> Save Username
+            </button>
+          </form>
+
           <div
             className="mono"
             style={{
@@ -267,33 +341,109 @@ export default function HistorySettingsPage() {
               padding: '10px 12px',
               wordBreak: 'break-all',
               fontSize: '0.88rem',
-              fontWeight: 700,
-              marginBottom: '12px'
+              fontWeight: 700
             }}
           >
             {workspaceKey}
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-            <button type="button" className="nb-btn nb-btn-sm nb-btn-green" onClick={handleCopyKey}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied!' : 'Copy Key'}
-            </button>
-            <button
-              type="button"
-              className="nb-btn nb-btn-sm"
-              onClick={() => {
-                rotateWorkspaceKey();
-                setStatusMsg('Created a fresh empty workspace key.');
-              }}
-            >
-              <RefreshCw size={14} /> New Empty Workspace
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" className="nb-btn nb-btn-sm nb-btn-green" onClick={() => handleCopyKey(workspaceKey)}>
+              {copiedKey === workspaceKey ? <Check size={14} /> : <Copy size={14} />}
+              {copiedKey === workspaceKey ? 'Copied!' : 'Copy Active Key'}
             </button>
           </div>
 
-          <form onSubmit={handleUseExistingKey} style={{ display: 'grid', gap: '8px' }}>
-            <label className="nb-label" htmlFor="existing-key-input">
-              Use an Existing Key (Continue on another device)
+          {/* Saved key profiles list */}
+          <div style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '12px', display: 'grid', gap: '8px' }}>
+            <div className="nb-label" style={{ margin: 0 }}>
+              Saved Keys on This Device (Click Username to Switch)
+            </div>
+            {savedKeys.map((item) => {
+              const isActive = item.key === workspaceKey;
+              return (
+                <div key={item.key} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
+                  <button
+                    type="button"
+                    className={`nb-btn nb-btn-sm ${isActive ? 'nb-btn-primary' : ''}`}
+                    style={{ flex: 1, justifyContent: 'space-between' }}
+                    onClick={() => switchWorkspaceKey(item.key)}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <UserCheck size={14} /> {item.username}
+                    </span>
+                    <span className="mono" style={{ fontSize: '0.74rem' }}>
+                      {item.key.slice(0, 8)}… {isActive ? '(Active)' : 'Switch'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    title={`Copy ${item.username} key`}
+                    onClick={() => handleCopyKey(item.key)}
+                  >
+                    {copiedKey === item.key ? <Check size={13} /> : <Copy size={13} />}
+                  </button>
+                  {savedKeys.length > 1 && (
+                    <button
+                      type="button"
+                      className="nb-btn nb-btn-sm"
+                      title={`Remove ${item.username} from browser list`}
+                      onClick={() => handleRemoveSavedKey(item.key)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Create new key without losing old ones */}
+          <form onSubmit={handleCreateNewKey} style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '12px', display: 'grid', gap: '8px' }}>
+            <label className="nb-label" htmlFor="new-key-name-input" style={{ margin: 0 }}>
+              Create New Empty Workspace Key (Max {maxSavedKeys} · Keeps Previous Keys)
             </label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <input
+                id="new-key-name-input"
+                type="text"
+                className="nb-input"
+                style={{ flex: 1, minWidth: '170px' }}
+                maxLength={24}
+                placeholder={`Username (e.g. User ${savedKeys.length + 1})`}
+                value={newKeyNameInput}
+                onChange={(e) => setNewKeyNameInput(e.target.value)}
+                disabled={savedKeys.length >= maxSavedKeys}
+              />
+              <button
+                type="submit"
+                className="nb-btn nb-btn-sm nb-btn-sand"
+                disabled={savedKeys.length >= maxSavedKeys}
+              >
+                <Plus size={14} /> New Workspace Key
+              </button>
+            </div>
+            {savedKeys.length >= maxSavedKeys && (
+              <div style={{ fontSize: '0.8rem', color: 'var(--crimson-deep)', fontWeight: 700 }}>
+                Maximum of {maxSavedKeys} keys reached. Remove a key above first if you want to create another.
+              </div>
+            )}
+          </form>
+
+          {/* Paste existing key from another device */}
+          <form onSubmit={handleUseExistingKey} style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '12px', display: 'grid', gap: '8px' }}>
+            <label className="nb-label" htmlFor="existing-key-input" style={{ margin: 0 }}>
+              Use an Existing Key (Paste Key From Another Device)
+            </label>
+            <input
+              type="text"
+              className="nb-input"
+              maxLength={24}
+              placeholder="Optional username for this device key..."
+              value={existingKeyNameInput}
+              onChange={(e) => setExistingKeyNameInput(e.target.value)}
+            />
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 id="existing-key-input"

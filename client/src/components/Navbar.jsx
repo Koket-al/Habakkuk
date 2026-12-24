@@ -1,12 +1,111 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BookOpen, History, LayoutDashboard, Loader2, Sparkles } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  Copy,
+  History,
+  KeyRound,
+  LayoutDashboard,
+  Loader2,
+  Plus,
+  Trash2,
+  UserCheck
+} from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
+import { isValidUuid } from '../utils/api.js';
 
 export default function Navbar() {
   const { pathname } = useLocation();
-  const { wakingUp, workspaceKey } = useWorkspace();
+  const {
+    wakingUp,
+    workspaceKey,
+    savedKeys,
+    maxSavedKeys,
+    activeWorkspaceProfile,
+    switchWorkspaceKey,
+    rotateWorkspaceKey,
+    removeWorkspaceKey
+  } = useWorkspace();
   const isLanding = pathname === '/';
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [newKeyName, setNewKeyName] = useState('');
+  const [pasteKey, setPasteKey] = useState('');
+  const [pasteName, setPasteName] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
+  const [menuError, setMenuError] = useState('');
+  const [menuStatus, setMenuStatus] = useState('');
+  const menuWrapRef = useRef(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setMenuError('');
+    setMenuStatus('');
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    function onDocClick(e) {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    }
+    function onKeyDown(e) {
+      if (e.key === 'Escape') setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  function handleCopyProfile(key) {
+    navigator.clipboard.writeText(key);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(''), 1800);
+  }
+
+  function handleCreateKey(e) {
+    e.preventDefault();
+    setMenuError('');
+    setMenuStatus('');
+    try {
+      const res = rotateWorkspaceKey(newKeyName);
+      setNewKeyName('');
+      setMenuStatus(`Created ${res.username}. Previous keys are kept below.`);
+    } catch (err) {
+      setMenuError(err.message);
+    }
+  }
+
+  function handlePasteSwitch(e) {
+    e.preventDefault();
+    setMenuError('');
+    setMenuStatus('');
+    try {
+      switchWorkspaceKey(pasteKey, pasteName);
+      setPasteKey('');
+      setPasteName('');
+      setMenuStatus('Switched to pasted device key.');
+    } catch (err) {
+      setMenuError(err.message);
+    }
+  }
+
+  function handleRemoveSlot(key) {
+    setMenuError('');
+    setMenuStatus('');
+    try {
+      removeWorkspaceKey(key);
+      setMenuStatus('Removed key from this browser.');
+    } catch (err) {
+      setMenuError(err.message);
+    }
+  }
 
   return (
     <>
@@ -139,14 +238,178 @@ export default function Navbar() {
                 <History size={15} />
                 History &amp; Keys
               </Link>
-              <span
-                className="nb-pill"
-                title={`Workspace Key: ${workspaceKey}`}
-                style={{ background: 'var(--surface-card)', color: 'var(--ink-black)' }}
-              >
-                <Sparkles size={12} />
-                Key: {workspaceKey.slice(0, 8)}…
-              </span>
+              <div ref={menuWrapRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`nb-btn nb-btn-sm ${menuOpen ? 'nb-btn-sand' : ''}`}
+                  onClick={() => setMenuOpen((v) => !v)}
+                  title={`Active Key (${activeWorkspaceProfile.username}): ${workspaceKey}`}
+                  aria-expanded={menuOpen}
+                  style={{ background: menuOpen ? 'var(--yellow-bright)' : 'var(--surface-card)', color: 'var(--ink-black)' }}
+                >
+                  <KeyRound size={13} />
+                  <span>{activeWorkspaceProfile.username}</span>
+                  <span className="mono" style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+                    ({workspaceKey.slice(0, 6)}…)
+                  </span>
+                  <ChevronDown size={13} />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    className="nb-card"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 8px)',
+                      width: '360px',
+                      maxWidth: 'calc(100vw - 24px)',
+                      zIndex: 60,
+                      padding: '14px',
+                      display: 'grid',
+                      gap: '12px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="nb-label" style={{ margin: 0 }}>
+                        Saved Key Users ({savedKeys.length}/{maxSavedKeys})
+                      </span>
+                      <Link
+                        to="/history"
+                        className="mono"
+                        style={{ fontSize: '0.72rem', fontWeight: 700 }}
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Manage &amp; Backup →
+                      </Link>
+                    </div>
+
+                    {menuError && (
+                      <div className="nb-alert nb-alert-error" style={{ padding: '7px 10px', fontSize: '0.8rem' }}>
+                        {menuError}
+                      </div>
+                    )}
+                    {menuStatus && (
+                      <div className="nb-alert nb-alert-success" style={{ padding: '7px 10px', fontSize: '0.8rem' }}>
+                        {menuStatus}
+                      </div>
+                    )}
+
+                    {/* Stored profiles list */}
+                    <div style={{ display: 'grid', gap: '6px' }}>
+                      {savedKeys.map((item) => {
+                        const isActive = item.key === workspaceKey;
+                        return (
+                          <div key={item.key} style={{ display: 'flex', gap: '5px', alignItems: 'stretch' }}>
+                            <button
+                              type="button"
+                              className={`nb-btn nb-btn-sm ${isActive ? 'nb-btn-green' : ''}`}
+                              style={{ flex: 1, justifyContent: 'space-between', padding: '6px 10px' }}
+                              onClick={() => {
+                                switchWorkspaceKey(item.key);
+                                setMenuStatus(`Switched to ${item.username}.`);
+                                setMenuError('');
+                              }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                <UserCheck size={13} />
+                                <strong>{item.username}</strong>
+                              </span>
+                              <span className="mono" style={{ fontSize: '0.7rem' }}>
+                                {item.key.slice(0, 8)}… {isActive ? '★' : ''}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="nb-btn nb-btn-sm"
+                              style={{ padding: '5px 8px' }}
+                              title={`Copy ${item.username} key`}
+                              onClick={() => handleCopyProfile(item.key)}
+                            >
+                              {copiedKey === item.key ? <Check size={12} /> : <Copy size={12} />}
+                            </button>
+                            {savedKeys.length > 1 && (
+                              <button
+                                type="button"
+                                className="nb-btn nb-btn-sm"
+                                style={{ padding: '5px 8px' }}
+                                title={`Remove ${item.username} from browser list`}
+                                onClick={() => handleRemoveSlot(item.key)}
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Create additional key (up to 3) */}
+                    <form onSubmit={handleCreateKey} style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '10px', display: 'grid', gap: '6px' }}>
+                      <label className="nb-label" style={{ margin: 0 }}>
+                        Create New Key (Keeps Previous · Max {maxSavedKeys})
+                      </label>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="text"
+                          className="nb-input"
+                          style={{ padding: '6px 9px', fontSize: '0.82rem' }}
+                          maxLength={24}
+                          placeholder={`Username (e.g. User ${savedKeys.length + 1})`}
+                          value={newKeyName}
+                          onChange={(e) => setNewKeyName(e.target.value)}
+                          disabled={savedKeys.length >= maxSavedKeys}
+                        />
+                        <button
+                          type="submit"
+                          className="nb-btn nb-btn-sm nb-btn-primary"
+                          disabled={savedKeys.length >= maxSavedKeys}
+                        >
+                          <Plus size={13} /> New
+                        </button>
+                      </div>
+                      {savedKeys.length >= maxSavedKeys && (
+                        <span style={{ fontSize: '0.75rem', color: 'var(--crimson-deep)', fontWeight: 700 }}>
+                          3/3 keys saved. Remove a slot above to create another.
+                        </span>
+                      )}
+                    </form>
+
+                    {/* Paste key from another device */}
+                    <form onSubmit={handlePasteSwitch} style={{ borderTop: '2px solid var(--ink-black)', paddingTop: '10px', display: 'grid', gap: '6px' }}>
+                      <label className="nb-label" style={{ margin: 0 }}>
+                        Paste Key From Another Device
+                      </label>
+                      <input
+                        type="text"
+                        className="nb-input"
+                        style={{ padding: '6px 9px', fontSize: '0.82rem' }}
+                        maxLength={24}
+                        placeholder="Username for this key (optional)"
+                        value={pasteName}
+                        onChange={(e) => setPasteName(e.target.value)}
+                      />
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <input
+                          type="text"
+                          className="nb-input mono"
+                          style={{ padding: '6px 9px', fontSize: '0.78rem' }}
+                          placeholder="Paste UUID workspace key..."
+                          value={pasteKey}
+                          onChange={(e) => setPasteKey(e.target.value)}
+                        />
+                        <button
+                          type="submit"
+                          className="nb-btn nb-btn-sm nb-btn-sand"
+                          disabled={!isValidUuid(pasteKey)}
+                        >
+                          Switch
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
+              </div>
             </nav>
           )}
         </div>
