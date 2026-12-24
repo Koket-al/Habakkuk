@@ -81,7 +81,7 @@ Open `http://localhost:5173`.
    - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health`
 3. Add environment variables from `server/.env.example`:
-   `MONGODB_URI`, `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_CHAT`, `TAVILY_API_KEY`, `DAILY_AI_LIMIT`, `DAILY_SEARCH_LIMIT`, and initially `FRONTEND_ORIGIN=http://localhost:5173`.
+   `MONGODB_URI`, `GEMINI_API_KEY`, `GEMINI_MODEL_ANALYSIS`, `GEMINI_MODEL_CHAT`, `TAVILY_API_KEY`, and initially `FRONTEND_ORIGIN=http://localhost:5173`.
 4. Note your deployed Render URL (e.g. `https://your-ibs-api.onrender.com`).
 
 ### Step 3: Vercel (Frontend)

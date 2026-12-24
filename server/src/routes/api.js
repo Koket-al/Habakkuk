@@ -14,7 +14,7 @@ import {
 import { analyzePassageText } from '../services/textEngine.js';
 import { lookupOriginalLanguageForVerses } from '../services/stepService.js';
 import { lookupCrossReferencesForVerses } from '../services/xrefService.js';
-import { getDailyQuotaUsage, loadTrustedRegistry } from '../services/researchService.js';
+import { loadTrustedRegistry } from '../services/researchService.js';
 import {
   getSavedBookBackground,
   generateOrLoadBookBackground,
@@ -62,14 +62,12 @@ apiRouter.get('/health', asyncRoute(async (_req, res) => {
     dataset = { loaded: false, counts: null };
   }
 
-  const quota = await getDailyQuotaUsage();
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
     integrations: getIntegrationStatus(),
     database: getDatabaseHealth(),
-    dataset,
-    quota
+    dataset
   });
 }));
 

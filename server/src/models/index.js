@@ -123,17 +123,10 @@ const ResearchCacheSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const DailyQuotaSchema = new mongoose.Schema({
-  dateKey: { type: String, required: true, unique: true, index: true },
-  aiCalls: { type: Number, default: 0 },
-  searchCalls: { type: Number, default: 0 }
-});
-
 export const Workspace = mongoose.models.Workspace || mongoose.model('Workspace', WorkspaceSchema);
 export const BookBackground = mongoose.models.BookBackground || mongoose.model('BookBackground', BookBackgroundSchema);
 export const QaSession = mongoose.models.QaSession || mongoose.model('QaSession', QaSessionSchema);
 export const AnalysisJob = mongoose.models.AnalysisJob || mongoose.model('AnalysisJob', AnalysisJobSchema);
 export const StudyNote = mongoose.models.StudyNote || mongoose.model('StudyNote', StudyNoteSchema);
 export const ResearchCache = mongoose.models.ResearchCache || mongoose.model('ResearchCache', ResearchCacheSchema);
-export const DailyQuota = mongoose.models.DailyQuota || mongoose.model('DailyQuota', DailyQuotaSchema);
 

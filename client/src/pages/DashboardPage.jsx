@@ -6,16 +6,14 @@ import {
   FileText,
   Layers,
   Play,
-  RefreshCw,
   Search,
-  ShieldCheck,
   Trash2
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
 
 export default function DashboardPage() {
-  const { health, books, setWakingUp, workspaceKey, refreshHealthAndBooks } = useWorkspace();
+  const { books, setWakingUp, workspaceKey } = useWorkspace();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -182,59 +180,6 @@ export default function DashboardPage() {
               </p>
             )}
           </div>
-        </div>
-
-        {/* System Health & Integrations Box */}
-        <div className="nb-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
-              <ShieldCheck size={18} />
-              System &amp; Integrations
-            </div>
-            <button
-              type="button"
-              className="nb-btn nb-btn-sm"
-              onClick={refreshHealthAndBooks}
-              title="Refresh health check"
-            >
-              <RefreshCw size={13} /> Check
-            </button>
-          </div>
-
-          {health ? (
-            <div style={{ display: 'grid', gap: '10px', fontSize: '0.88rem' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                <span className={`nb-pill ${health.integrations?.mongodb === 'yes' && health.database?.connected ? 'nb-pill-green' : ''}`}>
-                  MongoDB: {health.integrations?.mongodb} ({health.database?.state})
-                </span>
-                <span className={`nb-pill ${health.integrations?.gemini === 'yes' ? 'nb-pill-purple' : ''}`}>
-                  Gemini AI: {health.integrations?.gemini}
-                </span>
-                <span className={`nb-pill ${health.integrations?.tavily === 'yes' ? 'nb-pill-green' : ''}`}>
-                  Tavily Search: {health.integrations?.tavily}
-                </span>
-              </div>
-              {health.dataset?.counts && (
-                <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--indigo-deep)' }}>
-                  KJV Bundled: {health.dataset.counts.books} books · {health.dataset.counts.chapters} chapters ·{' '}
-                  {health.dataset.counts.verses} verses
-                </div>
-              )}
-              {health.quota && (
-                <div className="mono" style={{ fontSize: '0.78rem' }}>
-                  Daily Cap Today ({health.quota.dateKey}): AI {health.quota.aiCalls}/{health.quota.aiLimit} ·
-                  Search {health.quota.searchCalls}/{health.quota.searchLimit}
-                </div>
-              )}
-              {(health.integrations?.gemini === 'no' || health.integrations?.tavily === 'no') && (
-                <div className="nb-alert nb-alert-info" style={{ fontSize: '0.82rem', padding: '8px 12px' }}>
-                  Configure missing API keys in <code>server/.env</code> (or Render env vars) to enable AI &amp; Tavily research. KJV lookup &amp; code text analysis work offline!
-                </div>
-              )}
-            </div>
-          ) : (
-            <p className="mono" style={{ fontSize: '0.85rem' }}>Checking server health...</p>
-          )}
         </div>
       </section>
 

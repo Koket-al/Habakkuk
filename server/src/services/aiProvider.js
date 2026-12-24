@@ -1,7 +1,6 @@
 import dns from 'node:dns';
 import { GoogleGenAI } from '@google/genai';
 import { env } from '../config/env.js';
-import { consumeDailyQuota } from './researchService.js';
 
 dns.setDefaultResultOrder('ipv4first');
 
@@ -136,18 +135,6 @@ export async function generateStructuredAi({
     const model = modelsToTry[mIdx];
     const fallbackUsed = model !== primaryModel;
 
-    // Check daily quota right before calling Gemini
-    const quota = await consumeDailyQuota('ai');
-    if (!quota.allowed) {
-      const qErr = new Error(
-        `Daily server AI cap (${quota.limit} calls) has been reached. Saved progress is preserved and can resume tomorrow or when limits reset.`
-      );
-      qErr.status = 429;
-      qErr.code = 'DAILY_AI_LIMIT';
-      qErr.retryable = true;
-      throw qErr;
-    }
-
     try {
       let rawText = await callGeminiOnce({ model, systemPrompt, userPrompt, jsonSchema });
       let parsed = null;
@@ -169,17 +156,6 @@ export async function generateStructuredAi({
       }
 
       // Retry once if JSON or schema validation failed
-      const retryQuota = await consumeDailyQuota('ai');
-      if (!retryQuota.allowed) {
-        const qErr = new Error(
-          `Daily server AI cap (${retryQuota.limit} calls) reached during schema retry.`
-        );
-        qErr.status = 429;
-        qErr.code = 'DAILY_AI_LIMIT';
-        qErr.retryable = true;
-        throw qErr;
-      }
-
       const errSummary = validation.error?.issues
         ? validation.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
         : String(validation.error?.message || 'Invalid JSON');

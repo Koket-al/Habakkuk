@@ -24,9 +24,7 @@ export const env = {
   frontendOrigins: (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
-    .filter(Boolean),
-  dailyAiLimit: toPositiveInt(process.env.DAILY_AI_LIMIT, 40),
-  dailySearchLimit: toPositiveInt(process.env.DAILY_SEARCH_LIMIT, 60)
+    .filter(Boolean)
 };
 
 export function getIntegrationStatus() {

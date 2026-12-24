@@ -253,6 +253,7 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
     assert.ok(['yes', 'no'].includes(health.integrations.gemini));
     assert.ok(['yes', 'no'].includes(health.integrations.tavily));
     assert.ok(['yes', 'no'].includes(health.integrations.mongodb));
+    assert.equal(health.quota, undefined);
 
     // Reject missing workspace key
     const noKeyRes = await fetch(`${baseUrl}/api/notes`);

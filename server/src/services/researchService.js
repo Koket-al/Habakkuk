@@ -5,66 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { tavily } from '@tavily/core';
 import { env } from '../config/env.js';
 import { getDatabaseHealth } from '../config/db.js';
-import { DailyQuota, ResearchCache } from '../models/index.js';
+import { ResearchCache } from '../models/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRUSTED_SOURCES_PATH = path.resolve(__dirname, '../../trusted-sources.json');
 
-const memoryQuota = new Map();
 const memoryCache = new Map();
-
-export function getTodayDateKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export async function consumeDailyQuota(type) {
-  const dateKey = getTodayDateKey();
-  const limit = type === 'ai' ? env.dailyAiLimit : env.dailySearchLimit;
-  const field = type === 'ai' ? 'aiCalls' : 'searchCalls';
-
-  if (getDatabaseHealth().connected) {
-    const doc = await DailyQuota.findOneAndUpdate(
-      { dateKey },
-      { $inc: { [field]: 1 } },
-      { upsert: true, new: true }
-    );
-    if (doc[field] > limit) {
-      await DailyQuota.updateOne({ dateKey }, { $inc: { [field]: -1 } });
-      return { allowed: false, used: limit, limit };
-    }
-    return { allowed: true, used: doc[field], limit };
-  }
-
-  const current = memoryQuota.get(dateKey) || { aiCalls: 0, searchCalls: 0 };
-  if (current[field] + 1 > limit) {
-    return { allowed: false, used: current[field], limit };
-  }
-  current[field] += 1;
-  memoryQuota.set(dateKey, current);
-  return { allowed: true, used: current[field], limit };
-}
-
-export async function getDailyQuotaUsage() {
-  const dateKey = getTodayDateKey();
-  if (getDatabaseHealth().connected) {
-    const doc = await DailyQuota.findOne({ dateKey }).lean();
-    return {
-      dateKey,
-      aiCalls: doc?.aiCalls || 0,
-      aiLimit: env.dailyAiLimit,
-      searchCalls: doc?.searchCalls || 0,
-      searchLimit: env.dailySearchLimit
-    };
-  }
-  const current = memoryQuota.get(dateKey) || { aiCalls: 0, searchCalls: 0 };
-  return {
-    dateKey,
-    aiCalls: current.aiCalls,
-    aiLimit: env.dailyAiLimit,
-    searchCalls: current.searchCalls,
-    searchLimit: env.dailySearchLimit
-  };
-}
 
 export function loadTrustedRegistry() {
   const raw = JSON.parse(fs.readFileSync(TRUSTED_SOURCES_PATH, 'utf8'));
@@ -175,15 +121,6 @@ export async function searchTrustedSources(query, { maxResults = 5, verifyLinks 
       return {
         status: 'unavailable',
         reason: 'Tavily API key is not configured. External research unavailable.',
-        sources: []
-      };
-    }
-
-    const quota = await consumeDailyQuota('search');
-    if (!quota.allowed) {
-      return {
-        status: 'rate_limited',
-        reason: `Daily search limit (${quota.limit}) reached. External research unavailable until reset.`,
         sources: []
       };
     }
