@@ -1,0 +1,320 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createApp } from '../src/app.js';
+import { loadKjvDataset, parseAndLookupPassage } from '../src/services/bibleService.js';
+import { analyzePassageText } from '../src/services/textEngine.js';
+import { lookupOriginalLanguageForVerses } from '../src/services/stepService.js';
+import { lookupCrossReferencesForVerses } from '../src/services/xrefService.js';
+import {
+  enforceCitationsOnObject,
+  loadTrustedRegistry
+} from '../src/services/researchService.js';
+import {
+  BOOK_BACKGROUND_SYSTEM_PROMPT,
+  QA_SYSTEM_PROMPT,
+  IBS_ANALYSIS_SYSTEM_PROMPT
+} from '../src/services/goldenRulePrompts.js';
+import { previewAnalysisRequest } from '../src/services/ibsAnalysisService.js';
+import { isAllowedOrigin, sanitizeNoSql } from '../src/middleware/security.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_ROOT = path.resolve(__dirname, '..');
+
+async function startTestServer() {
+  const app = createApp();
+  return new Promise((resolve) => {
+    const server = http.createServer(app);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({
+        server,
+        baseUrl: `http://127.0.0.1:${addr.port}`
+      });
+    });
+  });
+}
+
+test('1. Dataset Integrity: 66 books (39 OT / 27 NT), 1,189 chapters, 31,102 verses & spot checks', () => {
+  const kjv = loadKjvDataset();
+  assert.equal(kjv.books.length, 66);
+  const ot = kjv.books.filter((b) => b.testament === 'OT');
+  const nt = kjv.books.filter((b) => b.testament === 'NT');
+  assert.equal(ot.length, 39);
+  assert.equal(nt.length, 27);
+  assert.equal(kjv.books[0].name, 'Genesis');
+  assert.equal(kjv.books[38].name, 'Malachi');
+  assert.equal(kjv.books[39].name, 'Matthew');
+  assert.equal(kjv.books[65].name, 'Revelation');
+
+  let chapters = 0;
+  let verses = 0;
+  for (const b of kjv.books) {
+    chapters += b.chapters.length;
+    for (const c of b.chapters) verses += c.verses.length;
+  }
+  assert.equal(chapters, 1189);
+  assert.equal(verses, 31102);
+
+  const gen11 = parseAndLookupPassage('Genesis 1:1');
+  assert.equal(gen11.ok, true);
+  assert.equal(gen11.verses[0].text, 'In the beginning God created the heaven and the earth.');
+
+  const john316 = parseAndLookupPassage('John 3:16');
+  assert.equal(john316.ok, true);
+  assert.match(john316.verses[0].text, /^For God so loved the world/);
+
+  const psa231 = parseAndLookupPassage('Psalm 23:1');
+  assert.equal(psa231.ok, true);
+  assert.equal(psa231.verses[0].text, 'The LORD is my shepherd; I shall not want.');
+  assert.ok(psa231.verses[0].segments.some((s) => s.t === 'LORD' && s.d === 1));
+  assert.ok(psa231.verses[0].segments.some((s) => s.t === 'is' && s.i === 1));
+});
+
+test('2. Reference Parser: single, multi, chapter, cross-chapter, whole book, single-chapter, & invalid ranges', () => {
+  assert.equal(parseAndLookupPassage('Galatians 1:1').verseCount, 1);
+  assert.equal(parseAndLookupPassage('Galatians 1:11–24').verseCount, 14);
+  assert.equal(parseAndLookupPassage('Galatians 1').verseCount, 24);
+  assert.equal(parseAndLookupPassage('Galatians 1–3').chapterCount, 3);
+  assert.equal(parseAndLookupPassage('Galatians 1:1–2:10').verseCount, 34);
+  assert.equal(parseAndLookupPassage('Galatians').chapterCount, 6);
+  assert.equal(parseAndLookupPassage('Galatians').verseCount, 149);
+
+  const multi = parseAndLookupPassage('Gal. 1:1–5; 2:11–14');
+  assert.equal(multi.ok, true);
+  assert.equal(multi.verseCount, 9);
+
+  const jude4 = parseAndLookupPassage('Jude 4');
+  assert.equal(jude4.ok, true);
+  assert.equal(jude4.verseCount, 1);
+  assert.equal(jude4.normalizedRef, 'Jude 4');
+
+  // Invalid references must explain clearly
+  const badChap = parseAndLookupPassage('Galatians 7');
+  assert.equal(badChap.ok, false);
+  assert.match(badChap.error, /6 chapters/);
+
+  const badVerse = parseAndLookupPassage('Galatians 1:99');
+  assert.equal(badVerse.ok, false);
+  assert.match(badVerse.error, /24 verses/);
+
+  const reversed = parseAndLookupPassage('Galatians 2:10–1:1');
+  assert.equal(reversed.ok, false);
+  assert.match(reversed.error, /comes after end/);
+
+  const apocrypha = parseAndLookupPassage('2 Maccabees 1:1');
+  assert.equal(apocrypha.ok, false);
+  assert.match(apocrypha.error, /66-book Protestant canon/);
+});
+
+test('3. Text-Analysis Engine: Required Galatians 1:6–9 test, divine names, related forms & per-chapter', () => {
+  const gal = parseAndLookupPassage('Galatians 1:6–9');
+  assert.equal(gal.ok, true);
+  const analysis = analyzePassageText(gal.verses);
+
+  const gospelEntry = analysis.wholeRange.rankedKeywords.find((w) => w.word === 'gospel');
+  assert.ok(gospelEntry, '"gospel" must appear in rankedKeywords');
+  assert.equal(gospelEntry.count, 4);
+  assert.deepEqual(
+    gospelEntry.locations.map((l) => l.ref),
+    ['Galatians 1:6', 'Galatians 1:7', 'Galatians 1:8', 'Galatians 1:9']
+  );
+
+  const accursedPhrase = analysis.wholeRange.repeatedPhrases.find(
+    (p) => p.phrase === 'let him be accursed'
+  );
+  assert.ok(accursedPhrase, '"let him be accursed" phrase must appear');
+  assert.equal(accursedPhrase.count, 2);
+  assert.deepEqual(
+    accursedPhrase.locations.map((l) => l.ref),
+    ['Galatians 1:8', 'Galatians 1:9']
+  );
+
+  const preachPhrase = analysis.wholeRange.repeatedPhrases.find(
+    (p) => p.phrase === 'preach any other gospel unto you than that'
+  );
+  assert.ok(preachPhrase, '"preach any other gospel unto you than that" longest phrase must appear');
+  assert.equal(preachPhrase.count, 2);
+  assert.deepEqual(
+    preachPhrase.locations.map((l) => l.ref),
+    ['Galatians 1:8', 'Galatians 1:9']
+  );
+
+  // Divine name distinction: LORD vs Lord
+  const ps = parseAndLookupPassage('Psalm 110:1');
+  const psText = analyzePassageText(ps.verses);
+  assert.ok(psText.wholeRange.allWords.some((w) => w.word === 'LORD'));
+  assert.ok(psText.wholeRange.allWords.some((w) => w.word === 'lord'));
+
+  // Per-chapter view on multi-chapter selection
+  const multiCh = parseAndLookupPassage('Galatians 1–2');
+  const multiAnalysis = analyzePassageText(multiCh.verses);
+  assert.equal(multiAnalysis.perChapter.length, 2);
+  assert.equal(multiAnalysis.perChapter[0].label, 'Galatians 1');
+  assert.equal(multiAnalysis.perChapter[1].label, 'Galatians 2');
+});
+
+test('4. Golden Rule Prompts, Chat Confirmation Card & Citation Enforcement', () => {
+  assert.match(BOOK_BACKGROUND_SYSTEM_PROMPT, /NEVER produce chapter-by-chapter/i);
+  assert.match(QA_SYSTEM_PROMPT, /NEVER convert a question into a full Inductive Bible Study/i);
+  assert.match(IBS_ANALYSIS_SYSTEM_PROMPT, /context, outside your range/);
+
+  const preview = previewAnalysisRequest({
+    chatMessage: 'I have finished studying Galatians 1:1–10. Conduct a comprehensive IBS study.'
+  });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.needsConfirmation, true);
+  assert.equal(preview.normalizedRef, 'Galatians 1:1–10');
+  assert.equal(preview.verseCount, 10);
+
+  const ambiguous = previewAnalysisRequest({
+    chatMessage: 'I read some verses today, please analyze them.'
+  });
+  assert.equal(ambiguous.ok, false);
+  assert.equal(ambiguous.needsClarification, true);
+
+  // Citation enforcement strips invented URLs & invalid S99 IDs
+  const sourceMap = new Map([
+    ['S1', { id: 'S1', title: 'SBL', url: 'https://www.bibleodyssey.org/galatians' }]
+  ]);
+  const used = new Set();
+  const sanitized = enforceCitationsOnObject(
+    {
+      summary: 'See [blog](https://randomblog.com/bad) and https://evil.example/x [S1].',
+      sourceIds: ['S1', 'S99'],
+      url: 'https://hallucinated.com'
+    },
+    sourceMap,
+    used
+  );
+  assert.equal(sanitized.url, undefined);
+  assert.doesNotMatch(sanitized.summary, /randomblog\.com/);
+  assert.doesNotMatch(sanitized.summary, /evil\.example/);
+  assert.deepEqual(sanitized.sourceIds, ['S1']);
+  assert.ok(used.has('S1'));
+
+  const registry = loadTrustedRegistry();
+  const domains = registry.map((d) => d.domain);
+  for (const required of [
+    'stepbible.org',
+    'tyndalehouse.com',
+    'bibleodyssey.org',
+    'sbl-site.org',
+    'biblicalarchaeology.org',
+    'britannica.com',
+    'perseus.tufts.edu',
+    'pleiades.stoa.org',
+    'ccel.org'
+  ]) {
+    assert.ok(domains.includes(required), `Trusted registry must contain ${required}`);
+  }
+});
+
+test('5. STEPBible & OpenBible Data Verification (if compiled)', () => {
+  const stepDir = path.join(SERVER_ROOT, 'data', 'step');
+  if (fs.existsSync(stepDir)) {
+    const gal = parseAndLookupPassage('Galatians 1:8–9');
+    const step = lookupOriginalLanguageForVerses(gal.verses);
+    assert.equal(step.available, true);
+    assert.ok(step.keyTerms.length > 0);
+  }
+  const xrefDir = path.join(SERVER_ROOT, 'data', 'xrefs');
+  if (fs.existsSync(xrefDir)) {
+    const gen11 = parseAndLookupPassage('Genesis 1:1');
+    const xr = lookupCrossReferencesForVerses(gen11.verses);
+    assert.equal(xr.available, true);
+    assert.ok(xr.byVerse[0].references.length > 0);
+  }
+});
+
+test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests', async () => {
+  assert.equal(isAllowedOrigin('http://localhost:5173'), true);
+  assert.equal(isAllowedOrigin('https://attacker-site.example'), false);
+
+  const cleaned = sanitizeNoSql({ $ne: 1, ok: 'yes', nested: { 'a.b': 2, safe: 'ok' } });
+  assert.deepEqual(cleaned, { ok: 'yes', nested: { safe: 'ok' } });
+
+  const { server, baseUrl } = await startTestServer();
+  try {
+    // Health endpoint reports yes/no without leaking secrets
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const health = await healthRes.json();
+    assert.equal(health.status, 'ok');
+    assert.ok(['yes', 'no'].includes(health.integrations.gemini));
+    assert.ok(['yes', 'no'].includes(health.integrations.tavily));
+    assert.ok(['yes', 'no'].includes(health.integrations.mongodb));
+
+    // Reject missing workspace key
+    const noKeyRes = await fetch(`${baseUrl}/api/notes`);
+    assert.equal(noKeyRes.status, 401);
+
+    // Reject workspace key in URL query
+    const urlKeyRes = await fetch(`${baseUrl}/api/notes?workspaceKey=${crypto.randomUUID()}`);
+    assert.equal(urlKeyRes.status, 400);
+
+    // Workspace isolation & notes CRUD + Export/Import
+    const wkA = crypto.randomUUID();
+    const wkB = crypto.randomUUID();
+
+    const saveRes = await fetch(`${baseUrl}/api/notes`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkA },
+      body: JSON.stringify({
+        reference: 'Galatians 1:1-10',
+        bookId: 'GAL',
+        userObservations: 'Paul asserts apostleship not of men.',
+        status: 'studying'
+      })
+    });
+    assert.equal(saveRes.status, 200);
+
+    const listB = await fetch(`${baseUrl}/api/notes`, {
+      headers: { 'X-Workspace-Key': wkB }
+    });
+    const notesB = await listB.json();
+    assert.equal(notesB.notes.length, 0, 'Workspace B must never see Workspace A notes');
+
+    const expRes = await fetch(`${baseUrl}/api/export`, {
+      headers: { 'X-Workspace-Key': wkA }
+    });
+    const bundle = await expRes.json();
+    assert.equal(bundle.data.notes.length, 1);
+
+    // Import into Workspace B and verify
+    const badImport = await fetch(`${baseUrl}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
+      body: JSON.stringify({ bad: true })
+    });
+    assert.equal(badImport.status, 400);
+
+    const impRes = await fetch(`${baseUrl}/api/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Workspace-Key': wkB },
+      body: JSON.stringify(bundle)
+    });
+    assert.equal(impRes.status, 200);
+
+    const listBAfter = await fetch(`${baseUrl}/api/notes`, {
+      headers: { 'X-Workspace-Key': wkB }
+    });
+    const notesBAfter = await listBAfter.json();
+    assert.equal(notesBAfter.notes.length, 1);
+    assert.equal(notesBAfter.notes[0].userObservations, 'Paul asserts apostleship not of men.');
+
+    // CORS blocks disallowed origin
+    const corsBlock = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil-untrusted-origin.example' }
+    });
+    assert.equal(corsBlock.status, 403);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});
+
