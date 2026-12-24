@@ -160,6 +160,41 @@ textarea {
   box-shadow: 3px 3px 0 var(--ink-black);
 }
 
+.nb-chapter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nb-chapter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  min-height: 32px;
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: var(--border-thin);
+  box-shadow: 2px 2px 0 var(--ink-black);
+  background: var(--surface-card);
+  color: var(--ink-black);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.nb-chapter-btn:hover:not(:disabled) {
+  background: var(--peach-warm);
+  box-shadow: 3px 3px 0 var(--ink-black);
+}
+
+.nb-chapter-btn.is-active {
+  background: var(--crimson-deep);
+  color: var(--cream-warm);
+}
+
 .nb-pill {
   display: inline-flex;
   align-items: center;

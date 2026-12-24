@@ -434,8 +434,9 @@ export default function StudyWorkspacePage() {
   }
 
   const chapterButtons = activeBook
-    ? Array.from({ length: Math.min(activeBook.chapterCount, 30) }, (_, i) => i + 1)
+    ? Array.from({ length: activeBook.chapterCount }, (_, i) => i + 1)
     : [];
+  const activeStudyChapter = passage?.verses?.[0]?.chapter || null;
 
   return (
     <main className="nb-container" style={{ padding: '24px 24px 60px', display: 'grid', gap: '20px' }}>
@@ -600,7 +601,14 @@ export default function StudyWorkspacePage() {
         </div>
 
         {chapterButtons.length > 1 && (
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div
+            className="nb-chapter-grid"
+            style={
+              chapterButtons.length > 70
+                ? { maxHeight: '165px', overflowY: 'auto', padding: '4px' }
+                : undefined
+            }
+          >
             <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: '4px' }}>
               Chapters:
             </span>
@@ -608,8 +616,7 @@ export default function StudyWorkspacePage() {
               <button
                 key={ch}
                 type="button"
-                className="nb-btn nb-btn-sm"
-                style={{ padding: '4px 9px', fontSize: '0.76rem' }}
+                className={`nb-chapter-btn ${activeStudyChapter === ch ? 'is-active' : ''}`}
                 onClick={() => {
                   const r = `${activeBook.name} ${ch}`;
                   setRefInput(r);
@@ -619,11 +626,6 @@ export default function StudyWorkspacePage() {
                 {ch}
               </button>
             ))}
-            {activeBook?.chapterCount > 30 && (
-              <span className="mono" style={{ fontSize: '0.74rem' }}>
-                …({activeBook.chapterCount} total — type chapter in box)
-              </span>
-            )}
           </div>
         )}
       </section>

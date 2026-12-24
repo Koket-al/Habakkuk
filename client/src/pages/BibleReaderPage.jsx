@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BookOpen,
@@ -27,18 +27,21 @@ export default function BibleReaderPage() {
   const [passage, setPassage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestSeqRef = useRef(0);
 
   const activeBookIdx = books.findIndex((b) => b.id === selectedBookId);
   const activeBook = activeBookIdx >= 0 ? books[activeBookIdx] : null;
 
   const loadReference = useCallback(async (refText, bookOverride = null) => {
     if (!refText?.trim()) return;
+    const reqId = ++requestSeqRef.current;
     setLoading(true);
     setError('');
     try {
       const q = new URLSearchParams({ ref: refText.trim() });
       if (bookOverride) q.set('bookId', bookOverride);
       const data = await apiRequest(`/api/passage?${q.toString()}`, {}, { onWakeup: setWakingUp });
+      if (reqId !== requestSeqRef.current) return;
       setPassage(data);
       if (data.bookIds?.[0]) {
         setSelectedBookId(data.bookIds[0]);
@@ -47,9 +50,12 @@ export default function BibleReaderPage() {
         setSelectedChapter(data.verses[0].chapter);
       }
     } catch (err) {
+      if (reqId !== requestSeqRef.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (reqId === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [setWakingUp]);
 
@@ -215,7 +221,14 @@ export default function BibleReaderPage() {
 
         {/* Chapter quick navigation strip */}
         {chapterNumbers.length > 1 && (
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', maxHeight: '125px', overflowY: 'auto' }}>
+          <div
+            className="nb-chapter-grid"
+            style={
+              chapterNumbers.length > 70
+                ? { maxHeight: '165px', overflowY: 'auto', padding: '4px' }
+                : undefined
+            }
+          >
             <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700, marginRight: '4px' }}>
               Chapters:
             </span>
@@ -223,8 +236,7 @@ export default function BibleReaderPage() {
               <button
                 key={ch}
                 type="button"
-                className={`nb-btn nb-btn-sm ${ch === selectedChapter && !customRef ? 'nb-btn-primary' : ''}`}
-                style={{ padding: '4px 9px', fontSize: '0.76rem' }}
+                className={`nb-chapter-btn ${ch === selectedChapter && !customRef ? 'is-active' : ''}`}
                 onClick={() => openBookChapter(activeBook, ch)}
               >
                 {ch}
