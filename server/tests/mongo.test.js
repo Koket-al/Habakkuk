@@ -74,6 +74,17 @@ test('MongoDB Persistence & Workspace Isolation End-to-End', async () => {
     const histB = await wkBRead.json();
     assert.equal(histB.notes.length, 0);
     assert.equal(histB.workspace.activeBookId, null);
+
+    // Non-ObjectId UUID analysis / Q&A IDs must return 404 cleanly (never 500 Cast to ObjectId failed)
+    const uuidAnalysisRes = await fetch(`${baseUrl}/api/analyses/${crypto.randomUUID()}`, {
+      headers: { 'X-Workspace-Key': wkA }
+    });
+    assert.equal(uuidAnalysisRes.status, 404);
+
+    const uuidQaRes = await fetch(`${baseUrl}/api/ask/${crypto.randomUUID()}`, {
+      headers: { 'X-Workspace-Key': wkA }
+    });
+    assert.equal(uuidQaRes.status, 404);
   } finally {
     await StudyNote.deleteMany({ workspaceKey: { $in: [wkA, wkB] } });
     await Workspace.deleteMany({ workspaceKey: { $in: [wkA, wkB] } });

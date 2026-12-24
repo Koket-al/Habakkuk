@@ -96,11 +96,13 @@ export default function IbsAnalysisPage() {
   const [sideBySide, setSideBySide] = useState(false);
   const [error, setError] = useState('');
   const [resuming, setResuming] = useState(false);
+  const [pollingStopped, setPollingStopped] = useState(false);
 
   const fetchJob = useCallback(async () => {
     try {
       const res = await apiRequest(`/api/analyses/${id}`, {}, { onWakeup: setWakingUp });
       setJob(res.analysis);
+      setError('');
       if (res.analysis?.normalizedRef) {
         const notesRes = await apiRequest('/api/notes', {}, { onWakeup: setWakingUp });
         const matched = (notesRes.notes || []).find(
@@ -110,18 +112,22 @@ export default function IbsAnalysisPage() {
       }
     } catch (err) {
       setError(err.message);
+      if (err.status === 400 || err.status === 404 || err.status === 500) {
+        setPollingStopped(true);
+      }
     }
   }, [id, setWakingUp]);
 
   useEffect(() => {
+    setPollingStopped(false);
     fetchJob();
   }, [fetchJob]);
 
   useEffect(() => {
-    if (!job || (job.status !== 'queued' && job.status !== 'running')) return undefined;
+    if (pollingStopped || !job || (job.status !== 'queued' && job.status !== 'running')) return undefined;
     const timer = setInterval(fetchJob, 2500);
     return () => clearInterval(timer);
-  }, [job, fetchJob]);
+  }, [job, pollingStopped, fetchJob]);
 
   async function handleResume() {
     setResuming(true);

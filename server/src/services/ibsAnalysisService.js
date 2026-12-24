@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { getDatabaseHealth } from '../config/db.js';
 import { AnalysisJob } from '../models/index.js';
@@ -411,7 +412,7 @@ export function previewAnalysisRequest({ referenceInput = '', chatMessage = '', 
 }
 
 async function saveJobDoc(jobDoc) {
-  if (getDatabaseHealth().connected) {
+  if (getDatabaseHealth().connected && mongoose.isValidObjectId(jobDoc._id)) {
     await AnalysisJob.updateOne({ _id: jobDoc._id }, { $set: jobDoc });
   } else {
     memoryJobs.set(String(jobDoc._id), jobDoc);
@@ -419,27 +420,33 @@ async function saveJobDoc(jobDoc) {
 }
 
 async function getJobDoc(workspaceKey, jobId) {
+  const idStr = String(jobId || '');
+  if (memoryJobs.has(idStr)) {
+    const found = memoryJobs.get(idStr);
+    if (workspaceKey && found.workspaceKey !== workspaceKey) return null;
+    return found;
+  }
   if (getDatabaseHealth().connected) {
-    const query = workspaceKey ? { _id: jobId, workspaceKey } : { _id: jobId };
+    if (!mongoose.isValidObjectId(idStr)) return null;
+    const query = workspaceKey ? { _id: idStr, workspaceKey } : { _id: idStr };
     return AnalysisJob.findOne(query).lean();
   }
-  const found = memoryJobs.get(String(jobId));
-  if (!found) return null;
-  if (workspaceKey && found.workspaceKey !== workspaceKey) return null;
-  return found;
+  return null;
 }
 
 export async function listAnalysisJobs(workspaceKey) {
+  const memList = Array.from(memoryJobs.values()).filter((j) => j.workspaceKey === workspaceKey);
   if (getDatabaseHealth().connected) {
-    return AnalysisJob.find({ workspaceKey })
+    const dbList = await AnalysisJob.find({ workspaceKey })
       .sort({ createdAt: -1 })
       .limit(30)
       .select('-chunks.stepWords -chunks.textAnalysis')
       .lean();
+    return [...memList, ...dbList].sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
   }
-  return Array.from(memoryJobs.values())
-    .filter((j) => j.workspaceKey === workspaceKey)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  return memList.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
 export async function getAnalysisJob(workspaceKey, jobId) {
@@ -709,6 +716,19 @@ export async function startAnalysisJob(workspaceKey, { referenceInput, defaultBo
     fallbackUsed: false,
     error: null
   }));
+
+  // Wait briefly if Mongoose is actively connecting/reconnecting so jobs persist cleanly to MongoDB
+  if (mongoose.connection.readyState === 2) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 4000);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      mongoose.connection.once('connected', done);
+      mongoose.connection.once('error', done);
+    });
+  }
 
   let jobDoc;
   if (getDatabaseHealth().connected) {

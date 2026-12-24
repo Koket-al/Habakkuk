@@ -168,7 +168,6 @@ export async function searchTrustedSources(query, { maxResults = 5, verifyLinks 
       const res = await client.search(normalizedQuery, {
         searchDepth: 'basic',
         includeDomains: domains,
-        includeDomainsMode: 'restrict',
         maxResults,
         includeAnswer: false
       });
@@ -206,9 +205,13 @@ export async function searchTrustedSources(query, { maxResults = 5, verifyLinks 
         memoryCache.set(cacheKey, rawResults);
       }
     } catch (err) {
+      const rawMsg = String(err?.message || 'Tavily request failed');
+      const cleanMsg = /<html|cloudfront|403/i.test(rawMsg)
+        ? 'Tavily search blocked/unavailable from this network (HTTP 403)'
+        : rawMsg.slice(0, 160);
       return {
         status: 'unavailable',
-        reason: `External research unavailable (${err?.message || 'Tavily request failed'}).`,
+        reason: `External research unavailable (${cleanMsg}).`,
         sources: []
       };
     }

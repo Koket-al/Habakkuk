@@ -44,19 +44,45 @@ function isModelUnavailableError(err) {
   );
 }
 
+function isTransientNetworkError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  const code = String(err?.cause?.code || err?.code || '').toUpperCase();
+  return (
+    msg.includes('fetch failed') ||
+    msg.includes('network') ||
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNRESET' ||
+    code === 'EAI_AGAIN'
+  );
+}
+
 async function callGeminiOnce({ model, systemPrompt, userPrompt, jsonSchema }) {
   const ai = getClient();
-  const response = await ai.models.generateContent({
-    model,
-    contents: userPrompt,
-    config: {
-      systemInstruction: systemPrompt,
-      responseMimeType: 'application/json',
-      responseJsonSchema: jsonSchema,
-      temperature: 0.2
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: userPrompt,
+        config: {
+          systemInstruction: systemPrompt,
+          responseMimeType: 'application/json',
+          responseJsonSchema: jsonSchema,
+          temperature: 0.2
+        }
+      });
+      return response.text || '';
+    } catch (err) {
+      if (isTransientNetworkError(err) && attempt < 2) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      if (isTransientNetworkError(err)) {
+        err.retryable = true;
+      }
+      throw err;
     }
-  });
-  return response.text || '';
+  }
+  return '';
 }
 
 function extractJsonText(raw) {

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { CANON_BY_ID } from '../data/canon.js';
 import { getDatabaseHealth } from '../config/db.js';
@@ -113,11 +114,14 @@ export async function listQaSessions(workspaceKey) {
 }
 
 export async function getQaSession(workspaceKey, sessionId) {
-  if (getDatabaseHealth().connected) {
+  if (memoryQaSessions.has(sessionId)) {
+    const found = memoryQaSessions.get(sessionId);
+    return found.workspaceKey === workspaceKey ? found : null;
+  }
+  if (getDatabaseHealth().connected && mongoose.isValidObjectId(sessionId)) {
     return QaSession.findOne({ _id: sessionId, workspaceKey }).lean();
   }
-  const found = memoryQaSessions.get(sessionId);
-  return found && found.workspaceKey === workspaceKey ? found : null;
+  return null;
 }
 
 export async function askStudyQuestion(

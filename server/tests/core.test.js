@@ -313,6 +313,12 @@ test('6. Security, Workspace Isolation, Health, & Notes Export/Import HTTP Tests
       headers: { Origin: 'https://evil-untrusted-origin.example' }
     });
     assert.equal(corsBlock.status, 403);
+
+    // Unknown UUID job ID returns 404 cleanly
+    const missingJob = await fetch(`${baseUrl}/api/analyses/${crypto.randomUUID()}`, {
+      headers: { 'X-Workspace-Key': wkA }
+    });
+    assert.equal(missingJob.status, 404);
   } finally {
     await new Promise((r) => server.close(r));
   }

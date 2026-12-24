@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { getDatabaseHealth } from '../config/db.js';
 import {
@@ -241,7 +242,7 @@ export async function compareUserNotesWithAnalysis(workspaceKey, { referenceKey,
   let analysis = null;
   if (getDatabaseHealth().connected) {
     note = await StudyNote.findOne({ workspaceKey, referenceKey: parsed.normalizedRef }).lean();
-    if (analysisId) {
+    if (analysisId && mongoose.isValidObjectId(analysisId)) {
       analysis = await AnalysisJob.findOne({ _id: analysisId, workspaceKey, status: 'completed' }).lean();
     } else {
       analysis = await AnalysisJob.findOne({

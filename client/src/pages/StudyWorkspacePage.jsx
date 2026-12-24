@@ -325,7 +325,11 @@ export default function StudyWorkspacePage() {
       setChatIbsConfirm(null);
       setActiveTab('ibs');
       setIbsJob(job);
-      navigate(`/analysis/${job.jobId}`);
+      if (job?.jobId) {
+        navigate(`/analysis/${job.jobId}`);
+      } else {
+        setIbsError('Server did not return an analysis job ID.');
+      }
     } catch (err) {
       setIbsError(err.message);
     } finally {
