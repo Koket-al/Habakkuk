@@ -10,9 +10,11 @@ import {
   KeyRound,
   LayoutDashboard,
   Loader2,
+  Menu,
   Plus,
   Trash2,
-  UserCheck
+  UserCheck,
+  X
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { isValidUuid } from '../utils/api.js';
@@ -32,6 +34,7 @@ export default function Navbar() {
   const isLanding = pathname === '/';
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
   const [pasteKey, setPasteKey] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
@@ -41,6 +44,7 @@ export default function Navbar() {
 
   useEffect(() => {
     setMenuOpen(false);
+    setMobileNavOpen(false);
     setMenuError('');
     setMenuStatus('');
   }, [pathname]);
@@ -128,52 +132,17 @@ export default function Navbar() {
         </div>
       )}
 
-      <header
-        style={{
-          background: 'var(--surface-page)',
-          borderBottom: 'var(--border-ink)',
-          position: 'sticky',
-          top: 0,
-          zIndex: 40
-        }}
-      >
-        <div
-          className="nb-container"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            minHeight: '72px',
-            gap: '16px',
-            flexWrap: 'wrap',
-            paddingTop: '10px',
-            paddingBottom: '10px'
-          }}
-        >
-          <Link
-            to="/"
-            style={{
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '10px',
-              fontWeight: 800,
-              fontSize: '1.35rem',
-              letterSpacing: '-0.03em'
-            }}
-          >
+      <header className="nb-navbar">
+        <div className="nb-container nb-nav-inner">
+          <Link to="/" className="nb-brand">
             <img
               src="/habakkuk-logo.png"
               alt="Habakkuk Bible logo"
-              style={{
-                height: '34px',
-                width: 'auto',
-                display: 'block'
-              }}
+              className="nb-brand-logo"
             />
             <span style={{ color: 'var(--cream-warm)' }}>Habakkuk</span>
             <span
-              className="nb-pill"
+              className="nb-pill nb-brand-badge"
               style={{
                 background: 'var(--yellow-bright)',
                 color: 'var(--ink-black)',
@@ -185,105 +154,86 @@ export default function Navbar() {
             </span>
           </Link>
 
-          {isLanding ? (
-            <nav
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                flexWrap: 'wrap',
-                fontWeight: 800,
-                fontSize: '0.88rem'
-              }}
-            >
-              <a href="#golden-rule" className="landing-nav-link nav-box-1">Study-first rule</a>
-              <a href="#modes" className="landing-nav-link nav-box-2">Three modes</a>
-              <a href="#method" className="landing-nav-link nav-box-3">OIA method</a>
-              <a href="#sources" className="landing-nav-link nav-box-4">KJV &amp; sources</a>
-              <Link
-                to="/dashboard"
-                className="nb-btn nb-btn-sand nb-btn-sm"
-                style={{
-                  transform: 'rotate(-1.5deg)',
-                  background: 'var(--yellow-bright)',
-                  color: 'var(--ink-black)',
-                  padding: '9px 18px',
-                  fontSize: '0.92rem'
-                }}
-              >
-                Start studying
-              </Link>
-            </nav>
-          ) : (
-            <nav
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                flexWrap: 'wrap'
-              }}
-            >
-              <Link
-                to="/dashboard"
-                className={`nb-btn nb-btn-sm ${pathname === '/dashboard' ? 'nb-btn-primary' : ''}`}
-              >
-                <LayoutDashboard size={15} />
-                Dashboard
-              </Link>
-              <Link
-                to="/read"
-                className={`nb-btn nb-btn-sm ${pathname.startsWith('/read') ? 'nb-btn-sand' : ''}`}
-              >
-                <BookText size={15} />
-                Read Bible
-              </Link>
-              <Link
-                to="/study"
-                className={`nb-btn nb-btn-sm ${pathname.startsWith('/study') ? 'nb-btn-green' : ''}`}
-              >
-                <BookOpen size={15} />
-                Study Workspace
-              </Link>
-              <Link
-                to="/history"
-                className={`nb-btn nb-btn-sm ${pathname === '/history' ? 'nb-btn-primary' : ''}`}
-              >
-                <History size={15} />
-                History &amp; Keys
-              </Link>
-              <div ref={menuWrapRef} style={{ position: 'relative' }}>
+          <nav className={`nb-nav-links ${mobileNavOpen ? 'is-open' : ''}`}>
+            {isLanding ? (
+              <>
+                <a href="#golden-rule" className="landing-nav-link nav-box-1" onClick={() => setMobileNavOpen(false)}>Study-first rule</a>
+                <a href="#modes" className="landing-nav-link nav-box-2" onClick={() => setMobileNavOpen(false)}>Three modes</a>
+                <a href="#method" className="landing-nav-link nav-box-3" onClick={() => setMobileNavOpen(false)}>OIA method</a>
+                <a href="#sources" className="landing-nav-link nav-box-4" onClick={() => setMobileNavOpen(false)}>KJV &amp; sources</a>
+                <Link
+                  to="/dashboard"
+                  className="nb-btn nb-btn-sand nb-btn-sm"
+                  style={{
+                    background: 'var(--yellow-bright)',
+                    color: 'var(--ink-black)',
+                    padding: '9px 18px',
+                    fontSize: '0.92rem'
+                  }}
+                  onClick={() => setMobileNavOpen(false)}
+                >
+                  Start studying
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/dashboard"
+                  className={`nb-btn nb-btn-sm ${pathname === '/dashboard' ? 'nb-btn-primary' : ''}`}
+                >
+                  <LayoutDashboard size={15} />
+                  Dashboard
+                </Link>
+                <Link
+                  to="/read"
+                  className={`nb-btn nb-btn-sm ${pathname.startsWith('/read') ? 'nb-btn-sand' : ''}`}
+                >
+                  <BookText size={15} />
+                  Read Bible
+                </Link>
+                <Link
+                  to="/study"
+                  className={`nb-btn nb-btn-sm ${pathname.startsWith('/study') ? 'nb-btn-green' : ''}`}
+                >
+                  <BookOpen size={15} />
+                  Study Workspace
+                </Link>
+                <Link
+                  to="/history"
+                  className={`nb-btn nb-btn-sm ${pathname === '/history' ? 'nb-btn-primary' : ''}`}
+                >
+                  <History size={15} />
+                  History &amp; Keys
+                </Link>
+              </>
+            )}
+          </nav>
+
+          <div className="nb-nav-actions">
+            {!isLanding && (
+              <div ref={menuWrapRef} className="nb-key-wrap">
                 <button
                   type="button"
                   className={`nb-btn nb-btn-sm ${menuOpen ? 'nb-btn-sand' : ''}`}
-                  onClick={() => setMenuOpen((v) => !v)}
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setMenuOpen((v) => !v);
+                  }}
                   title={`Active Key (${activeWorkspaceProfile.username}): ${workspaceKey}`}
                   aria-expanded={menuOpen}
                   style={{ background: menuOpen ? 'var(--yellow-bright)' : 'var(--surface-card)', color: 'var(--ink-black)' }}
                 >
                   <KeyRound size={13} />
                   <span>{activeWorkspaceProfile.username}</span>
-                  <span className="mono" style={{ fontSize: '0.72rem', opacity: 0.8 }}>
+                  <span className="mono nb-key-prefix" style={{ fontSize: '0.72rem', opacity: 0.8 }}>
                     ({workspaceKey.slice(0, 6)}…)
                   </span>
                   <ChevronDown size={13} />
                 </button>
 
                 {menuOpen && (
-                  <div
-                    className="nb-card"
-                    style={{
-                      position: 'absolute',
-                      right: 0,
-                      top: 'calc(100% + 8px)',
-                      width: '360px',
-                      maxWidth: 'calc(100vw - 24px)',
-                      zIndex: 60,
-                      padding: '14px',
-                      display: 'grid',
-                      gap: '12px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div className="nb-card nb-key-dropdown">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span className="nb-label" style={{ margin: 0 }}>
                         Saved Key Users ({savedKeys.length}/{maxSavedKeys})
                       </span>
@@ -293,7 +243,7 @@ export default function Navbar() {
                         style={{ fontSize: '0.72rem', fontWeight: 700 }}
                         onClick={() => setMenuOpen(false)}
                       >
-                        Manage &amp; Backup →
+                        Manage Keys →
                       </Link>
                     </div>
 
@@ -317,25 +267,25 @@ export default function Navbar() {
                             <button
                               type="button"
                               className={`nb-btn nb-btn-sm ${isActive ? 'nb-btn-green' : ''}`}
-                              style={{ flex: 1, justifyContent: 'space-between', padding: '6px 10px' }}
+                              style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', padding: '6px 10px' }}
                               onClick={() => {
                                 switchWorkspaceKey(item.key);
                                 setMenuStatus(`Switched to ${item.username}.`);
                                 setMenuError('');
                               }}
                             >
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                <UserCheck size={13} />
-                                <strong>{item.username}</strong>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                                <UserCheck size={13} style={{ flexShrink: 0 }} />
+                                <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.username}</strong>
                               </span>
-                              <span className="mono" style={{ fontSize: '0.7rem' }}>
+                              <span className="mono" style={{ fontSize: '0.7rem', flexShrink: 0 }}>
                                 {item.key.slice(0, 8)}… {isActive ? '★' : ''}
                               </span>
                             </button>
                             <button
                               type="button"
                               className="nb-btn nb-btn-sm"
-                              style={{ padding: '5px 8px' }}
+                              style={{ padding: '5px 8px', flexShrink: 0 }}
                               title={`Copy ${item.username} key`}
                               onClick={() => handleCopyProfile(item.key)}
                             >
@@ -345,7 +295,7 @@ export default function Navbar() {
                               <button
                                 type="button"
                                 className="nb-btn nb-btn-sm"
-                                style={{ padding: '5px 8px' }}
+                                style={{ padding: '5px 8px', flexShrink: 0 }}
                                 title={`Remove ${item.username} from browser list`}
                                 onClick={() => handleRemoveSlot(item.key)}
                               >
@@ -362,11 +312,11 @@ export default function Navbar() {
                       <label className="nb-label" style={{ margin: 0 }}>
                         Create New Key (Keeps Previous · Max {maxSavedKeys})
                       </label>
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <input
                           type="text"
                           className="nb-input"
-                          style={{ padding: '6px 9px', fontSize: '0.82rem' }}
+                          style={{ flex: '1 1 130px', minWidth: 0, padding: '6px 9px', fontSize: '0.82rem' }}
                           maxLength={24}
                           placeholder={`Username (e.g. User ${savedKeys.length + 1})`}
                           value={newKeyName}
@@ -393,11 +343,11 @@ export default function Navbar() {
                       <label className="nb-label" style={{ margin: 0 }}>
                         Paste Key From Another Device
                       </label>
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <input
                           type="text"
                           className="nb-input mono"
-                          style={{ padding: '6px 9px', fontSize: '0.78rem' }}
+                          style={{ flex: '1 1 130px', minWidth: 0, padding: '6px 9px', fontSize: '0.78rem' }}
                           placeholder="Paste key from another device..."
                           value={pasteKey}
                           onChange={(e) => setPasteKey(e.target.value)}
@@ -414,8 +364,21 @@ export default function Navbar() {
                   </div>
                 )}
               </div>
-            </nav>
-          )}
+            )}
+
+            <button
+              type="button"
+              className={`nb-btn nb-btn-sm nb-menu-toggle ${mobileNavOpen ? 'nb-btn-sand' : ''}`}
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileNavOpen}
+              onClick={() => {
+                setMenuOpen(false);
+                setMobileNavOpen((v) => !v);
+              }}
+            >
+              {mobileNavOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
+          </div>
         </div>
       </header>
     </>

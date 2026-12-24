@@ -121,7 +121,7 @@ export default function TextAnalysisPanel({ analysis, onDeleteItem, deletingKey 
         <h4 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 800 }}>
           {showCommonWords ? 'All Words (Unfiltered)' : 'Ranked Keywords (Exact Counts & Verse Locations)'}
         </h4>
-        <div style={{ maxHeight: '290px', overflowY: 'auto', border: '2px solid var(--ink-black)', background: '#fff' }}>
+        <div className="nb-table-wrap">
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
             <thead>
               <tr style={{ background: 'var(--bg-sand)', borderBottom: '2px solid var(--ink-black)', textAlign: 'left' }}>
@@ -174,7 +174,7 @@ export default function TextAnalysisPanel({ analysis, onDeleteItem, deletingKey 
           Related Word Forms (Listed Separately from Exact Repetitions)
         </h4>
         {active.relatedForms?.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))', gap: '8px' }}>
             {active.relatedForms.slice(0, 24).map((fam) => (
               <div
                 key={fam.family}

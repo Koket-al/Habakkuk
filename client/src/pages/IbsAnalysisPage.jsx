@@ -321,7 +321,7 @@ export default function IbsAnalysisPage() {
               </div>
 
               {sideBySide && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '16px' }}>
                   <div className="nb-card" style={{ background: 'var(--surface-accent-tint)' }}>
                     <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800 }}>
                       My Independent Observations
@@ -386,7 +386,7 @@ export default function IbsAnalysisPage() {
                     </div>
                   )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
                     {OBS_CATEGORIES.map(([field, label]) => (
                       <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: 'var(--cream-warm)' }}>
                         <h3 style={{ margin: '0 0 8px', fontSize: '0.98rem', fontWeight: 800 }}>{label}</h3>
@@ -417,7 +417,7 @@ export default function IbsAnalysisPage() {
                       Interpretation — {sec.label}
                     </h2>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
                       <div style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px' }}>
                         <h3 style={{ margin: '0 0 8px', fontSize: '1rem', fontWeight: 800 }}>Immediate, Chapter &amp; Book Context</h3>
                         <ItemList items={interp.immediateChapterBookContext} scope="interpretation" sectionIndex={sec.index} field="immediateChapterBookContext" onDeleteItem={handleRemoveItem} deleting={Boolean(deletingKey)} />
@@ -478,7 +478,7 @@ export default function IbsAnalysisPage() {
                         Hebrew &amp; Greek Word Studies (STEPBible-Data)
                       </h3>
                       {interp.wordStudies?.length > 0 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '10px' }}>
                           {interp.wordStudies.map((ws, i) => (
                             <div key={i} style={{ border: '2px solid var(--ink-black)', padding: '10px 12px', background: 'var(--surface-card)' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
@@ -511,7 +511,7 @@ export default function IbsAnalysisPage() {
                     </div>
 
                     {/* Cross-refs & Difficult Passages */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
                       <div>
                         <h3 style={{ margin: '0 0 8px', fontSize: '1.05rem', fontWeight: 800 }}>Cross-References &amp; Book Connections</h3>
                         {(interp.crossReferencesAndConnections || []).map((cr, i) => (
@@ -575,7 +575,7 @@ export default function IbsAnalysisPage() {
                   <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800 }}>
                     Application — {sec.label}
                   </h2>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '14px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: '14px' }}>
                     {APP_CATEGORIES.map(([field, label]) => (
                       <div key={field} style={{ border: '1.5px solid var(--ink-black)', padding: '12px 14px', background: 'var(--cream-warm)' }}>
                         <h3 style={{ margin: '0 0 8px', fontSize: '0.98rem', fontWeight: 800 }}>{label}</h3>
@@ -693,7 +693,7 @@ export default function IbsAnalysisPage() {
                 <p className="mono" style={{ fontSize: '0.76rem', margin: '0 0 12px' }}>
                   {report.stepAttribution}
                 </p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '10px' }}>
                   {(report.stepTerms || []).slice(0, 45).map((t) => (
                     <div key={t.strong} style={{ border: '1.5px solid var(--ink-black)', padding: '10px', background: 'var(--cream-warm)', fontSize: '0.86rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>

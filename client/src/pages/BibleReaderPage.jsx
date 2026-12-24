@@ -151,7 +151,7 @@ export default function BibleReaderPage() {
         </div>
 
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
-          <div style={{ flex: '1 1 220px' }}>
+          <div style={{ flex: '1 1 170px', minWidth: 0 }}>
             <label className="nb-label" htmlFor="reader-book-select">Book</label>
             <select
               id="reader-book-select"
@@ -171,7 +171,7 @@ export default function BibleReaderPage() {
           </div>
 
           {activeBook && activeBook.chapterCount > 1 && (
-            <div style={{ flex: '0 1 150px' }}>
+            <div style={{ flex: '1 1 120px', minWidth: 0 }}>
               <label className="nb-label" htmlFor="reader-chapter-select">Chapter</label>
               <select
                 id="reader-chapter-select"
@@ -190,9 +190,9 @@ export default function BibleReaderPage() {
 
           <form
             onSubmit={handleCustomLookup}
-            style={{ flex: '1 1 260px', display: 'flex', gap: '8px', alignItems: 'end' }}
+            style={{ flex: '2 1 240px', display: 'flex', gap: '8px', alignItems: 'end', flexWrap: 'wrap', minWidth: 0 }}
           >
-            <div style={{ flex: 1 }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label className="nb-label" htmlFor="reader-jump-input">
                 Go to Any Chapter or Verses (Optional)
               </label>

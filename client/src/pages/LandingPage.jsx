@@ -147,7 +147,7 @@ export default function LandingPage() {
           <div style={{ fontWeight: 800, fontSize: '1.28rem', letterSpacing: '-0.02em' }}>
             Anchored in Scripture. Built for careful study.
           </div>
-          <div style={{ fontSize: '0.88rem', opacity: 0.95, borderLeft: '2px solid rgba(251,245,221,0.35)', paddingLeft: '16px' }}>
+          <div className="landing-banner-note">
             Every word count, cross-reference, and historical note serves the exact passage you choose.
           </div>
         </div>

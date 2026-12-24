@@ -16,7 +16,7 @@ export default function SourceList({ sources = [], researchStatus = 'ok', resear
           borderBottom: '2px solid var(--ink-black)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span className="nb-pill nb-pill-purple">External Research Citations</span>
           <strong style={{ fontSize: '0.95rem', color: 'var(--indigo-deep)' }}>
             Supporting evidence only (Scripture remains primary authority)
@@ -86,6 +86,7 @@ export default function SourceList({ sources = [], researchStatus = 'ok', resear
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
+                        flexWrap: 'wrap',
                         color: 'var(--purple-royal)',
                         textDecoration: 'underline'
                       }}

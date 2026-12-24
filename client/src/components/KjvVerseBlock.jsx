@@ -33,7 +33,7 @@ export default function KjvVerseBlock({ verses = [], normalizedRef = '' }) {
           borderBottom: '2px solid var(--ink-black)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span className="nb-pill nb-pill-green">
             <BookText size={13} />
             Scripture · KJV 1769

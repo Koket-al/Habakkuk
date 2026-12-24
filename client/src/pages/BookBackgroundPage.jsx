@@ -168,7 +168,7 @@ export default function BookBackgroundPage() {
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
             {SECTION_LABELS.map(([key, title]) => {
               const sec = r[key];
               if (!sec) return null;
@@ -196,7 +196,7 @@ export default function BookBackgroundPage() {
           </div>
 
           {/* Main Themes & Outline */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
             <section className="nb-card">
               <h2 style={{ margin: '0 0 12px', fontSize: '1.2rem', fontWeight: 800 }}>Main Themes</h2>
               <div style={{ display: 'grid', gap: '10px' }}>
@@ -240,7 +240,7 @@ export default function BookBackgroundPage() {
           </div>
 
           {/* Events, People & Places, Connections */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px' }}>
             <section className="nb-card">
               <h2 style={{ margin: '0 0 10px', fontSize: '1.15rem', fontWeight: 800 }}>Important Historical Events</h2>
               {(r.importantHistoricalEvents || []).map((ev, i) => (

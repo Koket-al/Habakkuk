@@ -443,7 +443,7 @@ export default function StudyWorkspacePage() {
       {/* Top Book & Passage Control Bar */}
       <section className="nb-card" style={{ background: 'var(--bg-sand)', display: 'grid', gap: '14px' }}>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
-          <div style={{ minWidth: '200px', flex: '0 1 240px' }}>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
             <label className="nb-label" htmlFor="book-select">Book (66 Books of the Bible)</label>
             <select
               id="book-select"
@@ -469,13 +469,13 @@ export default function StudyWorkspacePage() {
           </div>
 
           <form
-            style={{ flex: '1 1 320px', display: 'flex', gap: '10px', alignItems: 'end', flexWrap: 'wrap' }}
+            style={{ flex: '2 1 250px', display: 'flex', gap: '10px', alignItems: 'end', flexWrap: 'wrap', minWidth: 0 }}
             onSubmit={(e) => {
               e.preventDefault();
               lookupPassage(refInput, selectedBookId);
             }}
           >
-            <div style={{ flex: 1, minWidth: '220px' }}>
+            <div style={{ flex: '1 1 180px', minWidth: 0 }}>
               <label className="nb-label" htmlFor="ref-input">
                 Choose Any Chapter or Verses
               </label>
@@ -549,20 +549,7 @@ export default function StudyWorkspacePage() {
               </button>
 
               {reportsMenuOpen && (
-                <div
-                  className="nb-card"
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    top: 'calc(100% + 6px)',
-                    minWidth: '290px',
-                    maxWidth: 'calc(100vw - 32px)',
-                    zIndex: 55,
-                    padding: '10px',
-                    display: 'grid',
-                    gap: '6px'
-                  }}
-                >
+                <div className="nb-card nb-inline-dropdown">
                   <div className="nb-label" style={{ margin: 0 }}>
                     Open IBS Report Page
                   </div>
@@ -671,7 +658,7 @@ export default function StudyWorkspacePage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
             gap: '22px',
             alignItems: 'start'
           }}
@@ -1207,7 +1194,7 @@ export default function StudyWorkspacePage() {
                     <Link
                       to={`/analysis/${a._id}`}
                       className="nb-btn nb-btn-sm"
-                      style={{ flex: 1, justifyContent: 'space-between' }}
+                      style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', flexWrap: 'wrap' }}
                     >
                       <span>{a.normalizedRef} ({a.verseCount} vv)</span>
                       <span className="mono" style={{ fontSize: '0.74rem' }}>

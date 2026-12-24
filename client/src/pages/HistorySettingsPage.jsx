@@ -253,7 +253,7 @@ export default function HistorySettingsPage() {
       {statusMsg && <div className="nb-alert nb-alert-success">{statusMsg}</div>}
 
       {/* Workspace Key */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px' }}>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '18px' }}>
         <div className="nb-card" style={{ display: 'grid', gap: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
@@ -268,7 +268,7 @@ export default function HistorySettingsPage() {
             <input
               type="text"
               className="nb-input"
-              style={{ flex: 1, minWidth: '160px', padding: '7px 10px' }}
+              style={{ flex: '1 1 150px', minWidth: 0, padding: '7px 10px' }}
               maxLength={24}
               placeholder="Workspace username..."
               value={renameInput}
@@ -355,7 +355,7 @@ export default function HistorySettingsPage() {
                 id="new-key-name-input"
                 type="text"
                 className="nb-input"
-                style={{ flex: 1, minWidth: '170px' }}
+                style={{ flex: '1 1 150px', minWidth: 0 }}
                 maxLength={24}
                 placeholder={`Username (e.g. User ${savedKeys.length + 1})`}
                 value={newKeyNameInput}
@@ -382,11 +382,12 @@ export default function HistorySettingsPage() {
             <label className="nb-label" htmlFor="existing-key-input" style={{ margin: 0 }}>
               Use an Existing Key (Paste Key From Another Device)
             </label>
-            <div style={{ display: 'flex', gap: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <input
                 id="existing-key-input"
                 type="text"
                 className="nb-input mono"
+                style={{ flex: '1 1 180px', minWidth: 0 }}
                 placeholder="Paste key from another device..."
                 value={existingKeyInput}
                 onChange={(e) => setExistingKeyInput(e.target.value)}
@@ -405,7 +406,7 @@ export default function HistorySettingsPage() {
 
       {/* Study History Lists */}
       {!loading && history && (
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
+        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '18px' }}>
           <div className="nb-card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1.15rem', fontWeight: 800 }}>
               Studying Space ({history.workspace?.studyingBooks?.length || 0}) &amp; Backgrounds ({history.backgrounds?.length || 0})
@@ -474,7 +475,7 @@ export default function HistorySettingsPage() {
                     <Link
                       to={`/analysis/${a._id}`}
                       className="nb-btn nb-btn-sm"
-                      style={{ flex: 1, justifyContent: 'space-between' }}
+                      style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', flexWrap: 'wrap' }}
                     >
                       <span>{a.normalizedRef}</span>
                       <span className="mono" style={{ fontSize: '0.72rem' }}>
@@ -509,7 +510,7 @@ export default function HistorySettingsPage() {
                     <Link
                       to={`/study/${n.bookId}?ref=${encodeURIComponent(n.normalizedRef)}`}
                       className="nb-btn nb-btn-sm nb-btn-sand"
-                      style={{ flex: 1, justifyContent: 'space-between' }}
+                      style={{ flex: 1, minWidth: 0, justifyContent: 'space-between', flexWrap: 'wrap' }}
                     >
                       <span>{n.normalizedRef}</span>
                       <span className="mono" style={{ fontSize: '0.72rem' }}>{n.status}</span>
@@ -539,6 +540,7 @@ export default function HistorySettingsPage() {
               <input
                 type="text"
                 className="nb-input"
+                style={{ flex: '1 1 160px', minWidth: 0 }}
                 placeholder="Add unresolved question..."
                 value={newQuestion}
                 onChange={(e) => setNewQuestion(e.target.value)}

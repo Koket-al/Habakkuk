@@ -289,6 +289,13 @@
   margin: 0 0 8px;
 }
 
+.landing-banner-note {
+  font-size: 0.88rem;
+  opacity: 0.95;
+  border-left: 2px solid rgba(251, 245, 221, 0.35);
+  padding-left: 16px;
+}
+
 .landing-footer-bar {
   margin-top: 38px;
   border-top: 2px solid var(--ink-black);
@@ -324,6 +331,13 @@
     gap: 12px;
   }
 
+  .landing-banner-note {
+    border-left: none;
+    padding-left: 0;
+    border-top: 2px solid rgba(251, 245, 221, 0.35);
+    padding-top: 10px;
+  }
+
   .landing-split-grid {
     grid-template-columns: 1fr;
   }
@@ -331,5 +345,60 @@
   .landing-split-green {
     border-right: none;
     border-bottom: 2.5px solid var(--ink-black);
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-hero {
+    gap: 22px;
+    padding: 22px 0 18px;
+  }
+
+  .landing-badge-tilt {
+    font-size: 0.72rem;
+    padding: 5px 11px;
+    margin-bottom: 14px;
+  }
+
+  .landing-h1 {
+    font-size: clamp(2.05rem, 9vw, 3rem);
+    margin-bottom: 14px;
+  }
+
+  .landing-sub {
+    font-size: 0.96rem;
+    margin-bottom: 20px;
+  }
+
+  .landing-eyebrow-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .landing-green-callout {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .landing-dual-row {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-stat-card {
+    padding: 15px 16px;
+    gap: 10px;
+  }
+
+  .landing-stat-dash {
+    min-width: 14px;
+  }
+
+  .landing-stat-desc {
+    max-width: none;
+  }
+
+  .landing-split-green,
+  .landing-split-sand {
+    padding: 16px;
   }
 }

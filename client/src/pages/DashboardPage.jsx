@@ -119,7 +119,7 @@ export default function DashboardPage() {
       <section
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
           gap: '20px'
         }}
       >
@@ -200,7 +200,7 @@ export default function DashboardPage() {
         <section
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
             gap: '18px'
           }}
         >
@@ -348,7 +348,7 @@ export default function DashboardPage() {
                 {t === 'ALL' ? 'All (66)' : t === 'OT' ? 'Old Testament (39)' : 'New Testament (27)'}
               </button>
             ))}
-            <div style={{ position: 'relative', minWidth: '210px' }}>
+            <div style={{ position: 'relative', flex: '1 1 190px', minWidth: 0 }}>
               <Search size={15} style={{ position: 'absolute', left: '10px', top: '11px' }} />
               <input
                 type="text"
@@ -365,7 +365,7 @@ export default function DashboardPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(225px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 225px), 1fr))',
             gap: '12px'
           }}
         >
