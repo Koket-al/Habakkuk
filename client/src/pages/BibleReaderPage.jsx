@@ -158,7 +158,7 @@ export default function BibleReaderPage() {
             >
               {books.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.order}. {b.name} ({b.chapterCount} ch)
+                  {b.name} ({b.chapterCount} ch)
                 </option>
               ))}
             </select>

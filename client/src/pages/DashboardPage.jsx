@@ -384,7 +384,7 @@ export default function DashboardPage() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
                 <strong style={{ fontSize: '1rem' }}>
-                  {book.order}. {book.name}
+                  {book.name}
                 </strong>
                 <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
                   {book.testament} · {book.chapterCount}ch
