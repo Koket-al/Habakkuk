@@ -36,7 +36,6 @@ export default function HistorySettingsPage() {
   const [renameInput, setRenameInput] = useState(activeWorkspaceProfile?.username || '');
   const [newKeyNameInput, setNewKeyNameInput] = useState('');
   const [existingKeyInput, setExistingKeyInput] = useState('');
-  const [existingKeyNameInput, setExistingKeyNameInput] = useState('');
   const [newQuestion, setNewQuestion] = useState('');
   const [newDiscovery, setNewDiscovery] = useState('');
 
@@ -94,9 +93,8 @@ export default function HistorySettingsPage() {
     e.preventDefault();
     setError('');
     try {
-      switchWorkspaceKey(existingKeyInput, existingKeyNameInput);
+      switchWorkspaceKey(existingKeyInput);
       setExistingKeyInput('');
-      setExistingKeyNameInput('');
       setStatusMsg('Switched to your existing workspace key.');
     } catch (err) {
       setError(err.message);
@@ -436,14 +434,6 @@ export default function HistorySettingsPage() {
             <label className="nb-label" htmlFor="existing-key-input" style={{ margin: 0 }}>
               Use an Existing Key (Paste Key From Another Device)
             </label>
-            <input
-              type="text"
-              className="nb-input"
-              maxLength={24}
-              placeholder="Optional username for this device key..."
-              value={existingKeyNameInput}
-              onChange={(e) => setExistingKeyNameInput(e.target.value)}
-            />
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 id="existing-key-input"

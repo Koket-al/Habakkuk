@@ -33,7 +33,6 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
   const [pasteKey, setPasteKey] = useState('');
-  const [pasteName, setPasteName] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
   const [menuError, setMenuError] = useState('');
   const [menuStatus, setMenuStatus] = useState('');
@@ -87,9 +86,8 @@ export default function Navbar() {
     setMenuError('');
     setMenuStatus('');
     try {
-      switchWorkspaceKey(pasteKey, pasteName);
+      switchWorkspaceKey(pasteKey);
       setPasteKey('');
-      setPasteName('');
       setMenuStatus('Switched to pasted device key.');
     } catch (err) {
       setMenuError(err.message);
@@ -380,15 +378,6 @@ export default function Navbar() {
                       <label className="nb-label" style={{ margin: 0 }}>
                         Paste Key From Another Device
                       </label>
-                      <input
-                        type="text"
-                        className="nb-input"
-                        style={{ padding: '6px 9px', fontSize: '0.82rem' }}
-                        maxLength={24}
-                        placeholder="Username for this key (optional)"
-                        value={pasteName}
-                        onChange={(e) => setPasteName(e.target.value)}
-                      />
                       <div style={{ display: 'flex', gap: '6px' }}>
                         <input
                           type="text"
