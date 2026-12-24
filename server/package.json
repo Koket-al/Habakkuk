@@ -1,0 +1,30 @@
+{
+  "name": "ibs-bible-study-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend server for Personal Inductive Bible Study (IBS) AI Agent",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "build:kjv": "node scripts/build-kjv.mjs",
+    "build:step": "node scripts/build-stepbible.mjs",
+    "build:xrefs": "node scripts/build-xrefs.mjs",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@tavily/core": "^0.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "mongoose": "^8.9.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.5.16"
+  }
+}
+
