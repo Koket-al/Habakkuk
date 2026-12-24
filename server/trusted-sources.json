@@ -1,0 +1,51 @@
+{
+  "description": "Editable registry of trusted academic, lexical, archaeological, and historic commentary domains for Tavily search (includeDomains restrict mode).",
+  "domains": [
+    {
+      "domain": "stepbible.org",
+      "category": "Original Languages & Lexicons",
+      "notes": "Tyndale House STEPBible linguistic tools and resources"
+    },
+    {
+      "domain": "tyndalehouse.com",
+      "category": "Biblical Scholarship",
+      "notes": "Tyndale House Cambridge biblical research articles and resources"
+    },
+    {
+      "domain": "bibleodyssey.org",
+      "category": "Academic Reference",
+      "notes": "Society of Biblical Literature public scholarship articles"
+    },
+    {
+      "domain": "sbl-site.org",
+      "category": "Academic Society",
+      "notes": "Society of Biblical Literature papers, reviews, and reference materials"
+    },
+    {
+      "domain": "biblicalarchaeology.org",
+      "category": "Biblical Archaeology",
+      "notes": "Biblical Archaeology Society archaeological findings and historical context"
+    },
+    {
+      "domain": "britannica.com",
+      "category": "Encyclopedia",
+      "notes": "Encyclopaedia Britannica historical, geographical, and textual articles"
+    },
+    {
+      "domain": "perseus.tufts.edu",
+      "category": "Classical Primary Sources & Lexicons",
+      "notes": "Tufts Perseus Digital Library classical texts, LSJ lexicon, and ancient history"
+    },
+    {
+      "domain": "pleiades.stoa.org",
+      "category": "Ancient Geography",
+      "notes": "Pleiades gazetteer of ancient places and historical geography"
+    },
+    {
+      "domain": "ccel.org",
+      "category": "Historic Commentaries & Church History",
+      "notes": "Christian Classics Ethereal Library historic commentaries and primary texts"
+    }
+  ]
+}
+
