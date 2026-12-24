@@ -476,7 +476,7 @@ export default function StudyWorkspacePage() {
           >
             <div style={{ flex: 1, minWidth: '220px' }}>
               <label className="nb-label" htmlFor="ref-input">
-                Passage Reference (e.g. Galatians 1:1–10; Jude 4; 1:1–5; 2:11–14)
+                Choose Any Chapter or Verses
               </label>
               <input
                 id="ref-input"
@@ -484,7 +484,11 @@ export default function StudyWorkspacePage() {
                 className="nb-input"
                 value={refInput}
                 onChange={(e) => setRefInput(e.target.value)}
-                placeholder="Enter exact passage range..."
+                placeholder={
+                  activeBook?.singleChapter
+                    ? `Type any verse or range in ${activeBook.name} (e.g. 4 or 1–10)`
+                    : `Type any chapter or verses in ${activeBook?.name || 'this book'} (e.g. 2, 1:1–10, 1–3)`
+                }
               />
             </div>
             <button type="submit" className="nb-btn nb-btn-primary" disabled={loadingPassage}>
@@ -492,6 +496,22 @@ export default function StudyWorkspacePage() {
               Look up KJV
             </button>
           </form>
+        </div>
+
+        <div style={{ fontSize: '0.84rem', color: 'var(--indigo-deep)' }}>
+          {activeBook?.singleChapter ? (
+            <>
+              Tip: You can enter <strong>any verse or range</strong> in {activeBook.name} (for example{' '}
+              <code>4</code>, <code>1–10</code>, or <code>{activeBook.name}</code> for the whole book).
+            </>
+          ) : (
+            <>
+              Tip: You can choose <strong>any chapter (1–{activeBook?.chapterCount || 'any'})</strong> or{' '}
+              <strong>any verse numbers</strong> in {activeBook?.name || 'the selected book'} (for example{' '}
+              <code>2</code> for a full chapter, <code>1:5</code> for one verse, <code>1:1–10</code> for a range, or{' '}
+              <code>1–3</code> for multiple chapters).
+            </>
+          )}
         </div>
 
         {/* Direct Page Navigation Buttons (History, Background, IBS Analysis Reports) */}

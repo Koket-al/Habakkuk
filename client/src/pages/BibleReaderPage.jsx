@@ -188,13 +188,17 @@ export default function BibleReaderPage() {
           >
             <div style={{ flex: 1 }}>
               <label className="nb-label" htmlFor="reader-jump-input">
-                Jump to Reference (optional)
+                Go to Any Chapter or Verses (Optional)
               </label>
               <input
                 id="reader-jump-input"
                 type="text"
                 className="nb-input"
-                placeholder="e.g. Psalm 23 or John 3:16–21"
+                placeholder={
+                  activeBook?.singleChapter
+                    ? `Any verse in ${activeBook.name} (e.g. 4 or 1–10) or another book`
+                    : `Any chapter (1–${activeBook?.chapterCount || '?'}) or verses (e.g. Psalm 23 or John 3:16–21)`
+                }
                 value={customRef}
                 onChange={(e) => setCustomRef(e.target.value)}
               />
@@ -203,6 +207,10 @@ export default function BibleReaderPage() {
               <Search size={15} /> Open
             </button>
           </form>
+        </div>
+
+        <div style={{ fontSize: '0.84rem', color: 'var(--indigo-deep)' }}>
+          Choose any book and chapter number above, click a chapter below, or type any chapter or verse range in the box (for example <code>3</code>, <code>3:16–21</code>, or <code>Psalm 23</code>).
         </div>
 
         {/* Chapter quick navigation strip */}
