@@ -253,7 +253,7 @@ export default function HistorySettingsPage() {
       {statusMsg && <div className="nb-alert nb-alert-success">{statusMsg}</div>}
 
       {/* Workspace Key */}
-      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 310px), 1fr))', gap: '18px' }}>
+      <section style={{ maxWidth: '580px', width: '100%', margin: '0 auto' }}>
         <div className="nb-card" style={{ display: 'grid', gap: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}>
