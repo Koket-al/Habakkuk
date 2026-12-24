@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   Check,
   Copy,
-  Download,
   KeyRound,
   Plus,
   Save,
   Trash2,
-  Upload,
   UserCheck
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
@@ -107,49 +105,6 @@ export default function HistorySettingsPage() {
       setStatusMsg('Removed saved key from this browser (cloud data remains under its UUID).');
     } catch (err) {
       setError(err.message);
-    }
-  }
-
-  async function handleExport() {
-    setError('');
-    try {
-      const [bundle, { buildStudyBackupPdfBlob }] = await Promise.all([
-        apiRequest('/api/export', {}, { onWakeup: setWakingUp }),
-        import('../utils/studyPdf.js')
-      ]);
-      const blob = buildStudyBackupPdfBlob(bundle);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `habakkuk-studies-${new Date().toISOString().slice(0, 10)}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatusMsg('Downloaded your study PDF backup.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function handleImportFile(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError('');
-    try {
-      const { extractBackupFromUploadedFile } = await import('../utils/studyPdf.js');
-      const parsed = await extractBackupFromUploadedFile(file);
-      const res = await apiRequest(
-        '/api/import',
-        { method: 'POST', body: JSON.stringify(parsed) },
-        { onWakeup: setWakingUp }
-      );
-      setStatusMsg(
-        `Restored your studies cleanly (${res.imported?.notes || 0} notes, ${res.imported?.backgrounds || 0} book introductions).`
-      );
-      await loadHistory();
-    } catch (err) {
-      setError(`Could not restore file: ${err.message}`);
-    } finally {
-      e.target.value = '';
     }
   }
 
@@ -287,7 +242,7 @@ export default function HistorySettingsPage() {
     <main className="nb-container" style={{ padding: '28px 24px 60px', display: 'grid', gap: '22px' }}>
       <div>
         <span className="nb-pill nb-pill-purple" style={{ marginBottom: '8px' }}>
-          Study History, Backup &amp; Workspace Key
+          Study History &amp; Workspace Key
         </span>
         <h1 style={{ margin: 0, fontSize: '1.9rem', fontWeight: 800 }}>
           Workspace Key &amp; Study Archive
@@ -297,7 +252,7 @@ export default function HistorySettingsPage() {
       {error && <div className="nb-alert nb-alert-error">{error}</div>}
       {statusMsg && <div className="nb-alert nb-alert-success">{statusMsg}</div>}
 
-      {/* Workspace Key & Export/Import */}
+      {/* Workspace Key */}
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px' }}>
         <div className="nb-card" style={{ display: 'grid', gap: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
@@ -445,31 +400,6 @@ export default function HistorySettingsPage() {
               </button>
             </div>
           </form>
-        </div>
-
-        <div className="nb-card">
-          <h2 style={{ margin: '0 0 10px', fontSize: '1.15rem', fontWeight: 800 }}>
-            Save &amp; Restore Your Studies
-          </h2>
-          <p style={{ margin: '0 0 14px', fontSize: '0.9rem', color: 'var(--indigo-deep)' }}>
-            Download your notes, book introductions, discoveries, Q&amp;As, and study reports as a
-            readable PDF file you can keep or print, or bring your studies back later from a saved
-            Habakkuk PDF file.
-          </p>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button type="button" className="nb-btn nb-btn-primary" onClick={handleExport}>
-              <Download size={16} /> Download Study PDF
-            </button>
-            <label className="nb-btn nb-btn-sand" style={{ cursor: 'pointer' }}>
-              <Upload size={16} /> Restore from File
-              <input
-                type="file"
-                accept=".pdf,application/pdf,.json,application/json"
-                onChange={handleImportFile}
-                style={{ display: 'none' }}
-              />
-            </label>
-          </div>
         </div>
       </section>
 
