@@ -533,11 +533,11 @@ test('9. Backend Security Hardening: SSRF, Secret Redaction, Headers, HPP & Malf
   }
 });
 
-test('10. Afaan Oromoo (gaz) & Amharic (amh) Passage Lookup: Galatians 1, John 1, Damaged Ranges & OT Notice', async () => {
+test('10. Afaan Oromoo (gaz) & Amharic (am_ulb) Passage Lookup: Romans 1, Galatians 1, John 1 & OT', async () => {
   const { server, baseUrl } = await startTestServer();
   try {
-    // Open Galatians 1 and John 1 in all three Bibles (KJV default, Amharic, Afaan Oromoo)
-    for (const ref of ['Galatians 1', 'John 1']) {
+    // Open Romans 1, Galatians 1, and John 1 in all three Bibles (KJV default, Amharic, Afaan Oromoo)
+    for (const ref of ['Romans 1', 'Galatians 1', 'John 1']) {
       for (const ver of ['kjv', 'amh', 'gaz']) {
         const res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent(ref)}&version=${ver}`);
         assert.equal(res.status, 200, `${ref} (${ver}) must succeed`);
@@ -547,25 +547,27 @@ test('10. Afaan Oromoo (gaz) & Amharic (amh) Passage Lookup: Galatians 1, John 1
       }
     }
 
-    // Amharic John 1:24–26 damaged combined verse range & copyright notice & JHN 1:52 inclusion
-    const amhJhn1Res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('John 1')}&version=amh`);
-    const amhJhn1 = await amhJhn1Res.json();
-    assert.equal(
-      amhJhn1.copyrightNotice,
-      '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.'
-    );
-    const v24to26 = amhJhn1.verses.find((v) => v.verse === 24 && v.endVerse === 26);
-    assert.ok(v24to26, 'John 1 in Amharic must keep 1:24–26 as a combined range');
-    assert.equal(v24to26.shortRef, '1:24–26');
-    assert.equal(v24to26.incompleteInCopy, true);
-    assert.ok(amhJhn1.verses.some((v) => v.verse === 52), 'John 1 in Amharic preserves v.52 split');
+    // Amharic Romans 1, Galatians 1, and John 1 have complete verses (no damaged 1-5/24-26 omissions)
+    const amhRom1 = await (await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Romans 1')}&version=amh`)).json();
+    assert.equal(amhRom1.verses.length, 32);
+    assert.equal(amhRom1.verses[0].shortRef, '1:1');
+    assert.equal(amhRom1.verses[0].incompleteInCopy, false);
 
-    // Direct lookup on John 1:25 in Amharic resolves to combined 1:24–26 without moving text to v.25
-    const amhJhn25 = lookupPassageForVersion('John 1:25', 'JHN', 'amh');
-    assert.equal(amhJhn25.ok, true);
-    assert.equal(amhJhn25.verses.length, 1);
-    assert.equal(amhJhn25.verses[0].shortRef, '1:24–26');
-    assert.equal(amhJhn25.verses[0].incompleteInCopy, true);
+    const amhJhn1 = await (await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('John 1')}&version=amh`)).json();
+    assert.equal(amhJhn1.verses.length, 51);
+    assert.match(amhJhn1.copyrightNotice, /CC BY-SA 4\.0/);
+    assert.match(amhJhn1.copyrightNotice, /door43\.org/);
+    for (const vNum of [24, 25, 26]) {
+      const vObj = amhJhn1.verses.find((v) => v.verse === vNum && v.endVerse === vNum);
+      assert.ok(vObj, `Amharic John 1:${vNum} must be complete as an individual verse`);
+      assert.equal(vObj.incompleteInCopy, false);
+    }
+
+    // Romans 16:24 omitted in critical-text ULB is flagged honestly without shifting 16:25-27
+    const amhRom16 = lookupPassageForVersion('Romans 16:23-27', 'ROM', 'amh');
+    assert.equal(amhRom16.ok, true);
+    const r24 = amhRom16.verses.find((v) => v.verse === 24);
+    assert.equal(r24?.missingInEdition, true);
 
     // Amharic Old Testament uses Door43 am_ulb (CC BY-SA 4.0) across all 39 OT books
     const amhOtRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&version=amh`);
@@ -575,7 +577,6 @@ test('10. Afaan Oromoo (gaz) & Amharic (amh) Passage Lookup: Galatians 1, John 1
     assert.equal(amhOt.verses.length, 1);
     assert.match(amhOt.verses[0].text, /እግዚአብሔር/);
     assert.match(amhOt.copyrightNotice, /CC BY-SA 4\.0/);
-    assert.match(amhOt.copyrightNotice, /door43\.org/);
 
     const amhPsa23 = lookupPassageForVersion('Psalm 23:1', 'PSA', 'amh');
     assert.equal(amhPsa23.ok, true);

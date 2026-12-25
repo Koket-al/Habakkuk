@@ -135,30 +135,36 @@ export default function KjvVerseBlock({
                     incomplete in this copy
                   </span>
                 )}
-                <span>
-                  {(v.segments || [{ t: v.text }]).map((seg, si) => {
-                    let node = seg.t;
-                    if (seg.d && version === 'kjv') {
-                      node = (
-                        <span
-                          key={si}
-                          style={{
-                            fontVariantCaps: 'small-caps',
-                            fontWeight: 800,
-                            letterSpacing: '0.02em'
-                          }}
-                        >
-                          {seg.t}
-                        </span>
-                      );
-                    } else if (seg.i) {
-                      node = <em key={si}>{seg.t}</em>;
-                    } else {
-                      node = <React.Fragment key={si}>{seg.t}</React.Fragment>;
-                    }
-                    return node;
-                  })}
-                </span>
+                {v.missingInEdition ? (
+                  <span className="mono" style={{ fontSize: '0.82rem', color: 'var(--indigo-deep)', fontStyle: 'italic' }}>
+                    [Not included in this edition]
+                  </span>
+                ) : (
+                  <span>
+                    {(v.segments || [{ t: v.text }]).map((seg, si) => {
+                      let node = seg.t;
+                      if (seg.d && version === 'kjv') {
+                        node = (
+                          <span
+                            key={si}
+                            style={{
+                              fontVariantCaps: 'small-caps',
+                              fontWeight: 800,
+                              letterSpacing: '0.02em'
+                            }}
+                          >
+                            {seg.t}
+                          </span>
+                        );
+                      } else if (seg.i) {
+                        node = <em key={si}>{seg.t}</em>;
+                      } else {
+                        node = <React.Fragment key={si}>{seg.t}</React.Fragment>;
+                      }
+                      return node;
+                    })}
+                  </span>
+                )}
               </div>
             </React.Fragment>
           ))}

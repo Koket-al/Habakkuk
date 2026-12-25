@@ -25,17 +25,14 @@ const DATASETS = [
   },
   {
     id: 'amh',
-    zipName: 'amh_usfm.zip',
-    otZipName: 'am_ulb.zip',
-    otUrl: 'https://git.door43.org/Door43-Catalog/am_ulb/archive/v7.2.zip',
+    zipName: 'am_ulb.zip',
     outName: 'amh.json',
-    url: 'https://ebible.org/Scriptures/amh_usfm.zip',
-    translation: 'Amharic Bible (ULB OT · 1962 NT)',
-    sourceId: 'amh',
-    copyright: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.',
-    otCopyright: 'Old Testament: Amharic Unlocked Literal Bible (CC BY-SA 4.0 · Original work available at https://door43.org/).',
-    license: 'OT: CC BY-SA 4.0 (Door43); NT: Non-commercial use with full UBS/BSE copyright statement',
-    attribution: 'OT: Door43 World Missions Community (am_ulb v7.2); NT: United Bible Societies / Bible Society of Ethiopia via eBible.org (amh)',
+    url: 'https://git.door43.org/Door43-Catalog/am_ulb/archive/v7.2.zip',
+    translation: 'Amharic Unlocked Literal Bible (Door43)',
+    sourceId: 'am_ulb',
+    copyright: 'Amharic Unlocked Literal Bible (Door43 World Missions Community), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0). Original work available at https://door43.org/.',
+    license: 'Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)',
+    attribution: 'Door43 World Missions Community (https://door43.org/)',
     testaments: ['OT', 'NT']
   }
 ];
@@ -290,21 +287,6 @@ async function buildDataset(dataset) {
 
   const parsedById = new Map();
 
-  let otZipSha256 = null;
-  if (dataset.otZipName && dataset.otUrl) {
-    const otZipPath = await ensureZip(dataset.otZipName, dataset.otUrl);
-    const otZipBytes = fs.readFileSync(otZipPath);
-    otZipSha256 = crypto.createHash('sha256').update(otZipBytes).digest('hex');
-    const otZip = new AdmZip(otZipPath);
-    for (const entry of otZip.getEntries().filter((e) => e.entryName.endsWith('.usfm'))) {
-      const parsed = parseBookUsfm(entry.getData().toString('utf8'), `${dataset.id}-ot`);
-      const meta = CANON_BY_ID.get(parsed.bookId);
-      if (meta?.testament === 'OT') {
-        parsedById.set(parsed.bookId, { ...parsed, sourceDataset: 'am_ulb' });
-      }
-    }
-  }
-
   const zip = new AdmZip(zipPath);
   const entries = zip.getEntries().filter((e) => e.entryName.endsWith('.usfm'));
   for (const entry of entries) {
@@ -331,10 +313,13 @@ async function buildDataset(dataset) {
     }
     totalChapters += parsed.chapters.length;
     for (const ch of parsed.chapters) {
-      totalVerses += ch.verses.length;
       for (const v of ch.verses) {
+        if (!v.text || !v.text.trim()) {
+          v.missingInEdition = true;
+        }
         if (v.isRange) rangeEntries += 1;
       }
+      totalVerses += ch.verses.length;
     }
 
     books.push({
@@ -356,9 +341,7 @@ async function buildDataset(dataset) {
       sourceId: dataset.sourceId,
       sourceUrl: dataset.url,
       zipSha256,
-      ...(otZipSha256 ? { otSourceId: 'am_ulb', otSourceUrl: dataset.otUrl, otZipSha256 } : {}),
       copyright: dataset.copyright,
-      ...(dataset.otCopyright ? { otCopyright: dataset.otCopyright } : {}),
       license: dataset.license,
       attribution: dataset.attribution,
       testaments: dataset.testaments,
@@ -380,7 +363,6 @@ async function buildDataset(dataset) {
   console.log(`Built ${dataset.id} -> ${outPath}`);
   console.log(`  Books: ${books.length}, Chapters: ${totalChapters}, Entries: ${totalVerses}, Ranges: ${rangeEntries}`);
   console.log(`  ZIP SHA-256:    ${zipSha256}`);
-  if (otZipSha256) console.log(`  OT ZIP SHA-256: ${otZipSha256}`);
   console.log(`  JSON SHA-256:   ${jsonSha256}`);
   console.log(`  Size: ${(fs.statSync(outPath).size / (1024 * 1024)).toFixed(2)} MB`);
 }

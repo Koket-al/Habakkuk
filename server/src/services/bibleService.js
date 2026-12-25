@@ -19,10 +19,9 @@ export const BIBLE_VERSIONS = {
   amh: {
     id: 'amh',
     label: 'Amharic',
-    shortLabel: 'Amharic',
-    translation: 'Amharic Bible (ULB OT · 1962 NT)',
-    copyrightNotice: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.',
-    otCopyrightNotice: 'Old Testament: Amharic Unlocked Literal Bible (CC BY-SA 4.0 · Original work available at https://door43.org/).'
+    shortLabel: 'Amharic (ULB)',
+    translation: 'Amharic Unlocked Literal Bible (Door43)',
+    copyrightNotice: 'Amharic Unlocked Literal Bible (Door43 World Missions Community), licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0). Original work available at https://door43.org/.'
   },
   gaz: {
     id: 'gaz',
@@ -461,22 +460,10 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
   const ds = loadTranslationDataset(ver);
   const seenKeys = new Set();
   const verses = [];
-  let hasUnavailableOt = false;
-  let hasOt = false;
-  let hasNt = false;
 
   for (const r of kjvParsed.ranges) {
-    const canonBook = CANON_BY_ID.get(r.bookId);
     const dsBook = ds.booksById.get(r.bookId);
-    if (!dsBook) {
-      if (ver === 'amh' && canonBook?.testament === 'OT') {
-        hasUnavailableOt = true;
-      }
-      continue;
-    }
-
-    if (canonBook?.testament === 'OT') hasOt = true;
-    if (canonBook?.testament === 'NT') hasNt = true;
+    if (!dsBook) continue;
 
     for (let chNum = r.startChapter; chNum <= r.endChapter; chNum += 1) {
       const kjvCh = kjvDs.chaptersByKey.get(`${r.bookId}:${chNum}`);
@@ -488,11 +475,13 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
 
       const vMin = chNum === r.startChapter ? r.startVerse : 1;
       let vMax = chNum === r.endChapter ? r.endVerse : kjvLastVerse;
-      // Preserve trailing verse splits (e.g. Amharic John 1:52 or Oromo 3 John 1:15) when whole chapter end is included
+      // Preserve trailing verse splits (e.g. Oromo 3 John 1:15 or Amharic Rev 12:18) when chapter end is requested
       if (vMax >= kjvLastVerse && dsMaxVerse > kjvLastVerse) {
         vMax = dsMaxVerse;
       }
 
+      const chapterEntries = [];
+      const coveredVerses = new Set();
       for (const v of dsCh.verses) {
         const startV = v.verse;
         const endV = v.endVerse || v.verse;
@@ -502,13 +491,15 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
         if (seenKeys.has(entryKey)) continue;
         seenKeys.add(entryKey);
 
+        for (let k = startV; k <= endV; k += 1) coveredVerses.add(k);
+
         const isRange = Boolean(v.isRange || endV > startV);
         const verseLabel = isRange ? `${startV}–${endV}` : `${startV}`;
         const shortRef = dsBook.singleChapter ? verseLabel : `${chNum}:${verseLabel}`;
         const fullRef = dsBook.singleChapter ? `${r.bookName} ${verseLabel}` : `${r.bookName} ${chNum}:${verseLabel}`;
         const titlesBefore = (dsCh.titles || []).filter((t) => t.beforeVerse === startV);
 
-        verses.push({
+        chapterEntries.push({
           key: entryKey,
           ref: fullRef,
           shortRef,
@@ -518,7 +509,8 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
           verse: startV,
           endVerse: endV,
           isRange,
-          incompleteInCopy: ver === 'amh' && canonBook?.testament === 'NT' && isRange,
+          incompleteInCopy: false,
+          missingInEdition: Boolean(v.missingInEdition || !v.text?.trim()),
           text: v.text,
           segments: [{ t: v.text }],
           paragraphStart: Boolean(v.paragraphStart),
@@ -528,39 +520,46 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
           titlesBefore
         });
       }
-    }
-  }
 
-  let unavailableMessage = '';
-  if (ver === 'amh' && hasUnavailableOt) {
-    unavailableMessage = verses.length === 0
-      ? 'Amharic not available'
-      : 'Amharic not available for Old Testament passages.';
-  }
+      // Explicitly represent any canonical verse number absent from the edition (e.g., Romans 16:24 in ULB)
+      for (let kv = vMin; kv <= Math.min(vMax, kjvLastVerse); kv += 1) {
+        if (coveredVerses.has(kv)) continue;
+        const missKey = `${r.bookId}:${chNum}:${kv}-missing`;
+        if (seenKeys.has(missKey)) continue;
+        seenKeys.add(missKey);
+        chapterEntries.push({
+          key: missKey,
+          ref: dsBook.singleChapter ? `${r.bookName} ${kv}` : `${r.bookName} ${chNum}:${kv}`,
+          shortRef: dsBook.singleChapter ? `${kv}` : `${chNum}:${kv}`,
+          bookId: r.bookId,
+          bookName: r.bookName,
+          chapter: chNum,
+          verse: kv,
+          endVerse: kv,
+          isRange: false,
+          incompleteInCopy: false,
+          missingInEdition: true,
+          text: '',
+          segments: [],
+          paragraphStart: false,
+          poetry: false,
+          stanzaBreak: false,
+          footnotes: [],
+          titlesBefore: []
+        });
+      }
 
-  let translationLabel = meta.shortLabel;
-  let copyrightNotice = ds.meta?.copyright || meta.copyrightNotice;
-  if (ver === 'amh') {
-    const ntCopyright = ds.meta?.copyright || meta.copyrightNotice;
-    const otCopyright = ds.meta?.otCopyright || meta.otCopyrightNotice;
-    if (hasOt && hasNt) {
-      translationLabel = 'Amharic (ULB OT · 1962 NT)';
-      copyrightNotice = `${otCopyright} New Testament: ${ntCopyright}`;
-    } else if (hasOt) {
-      translationLabel = 'Amharic (ULB OT)';
-      copyrightNotice = otCopyright;
-    } else {
-      translationLabel = 'Amharic (1962 NT)';
-      copyrightNotice = ntCopyright;
+      chapterEntries.sort((a, b) => a.verse - b.verse);
+      verses.push(...chapterEntries);
     }
   }
 
   return {
     ok: true,
     version: ver,
-    translationLabel,
-    copyrightNotice,
-    unavailableMessage,
+    translationLabel: meta.shortLabel,
+    copyrightNotice: ds.meta?.copyright || meta.copyrightNotice,
+    unavailableMessage: '',
     normalizedRef: kjvParsed.normalizedRef,
     ranges: kjvParsed.ranges,
     bookIds: kjvParsed.bookIds,
