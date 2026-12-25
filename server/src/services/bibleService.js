@@ -19,9 +19,10 @@ export const BIBLE_VERSIONS = {
   amh: {
     id: 'amh',
     label: 'Amharic',
-    shortLabel: 'Amharic (1962 NT)',
-    translation: 'Amharic New Testament (1962)',
-    copyrightNotice: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.'
+    shortLabel: 'Amharic',
+    translation: 'Amharic Bible (ULB OT · 1962 NT)',
+    copyrightNotice: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.',
+    otCopyrightNotice: 'Old Testament: Amharic Unlocked Literal Bible (CC BY-SA 4.0 · Original work available at https://door43.org/).'
   },
   gaz: {
     id: 'gaz',
@@ -461,19 +462,21 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
   const seenKeys = new Set();
   const verses = [];
   let hasUnavailableOt = false;
+  let hasOt = false;
+  let hasNt = false;
 
   for (const r of kjvParsed.ranges) {
     const canonBook = CANON_BY_ID.get(r.bookId);
-    if (ver === 'amh' && canonBook?.testament === 'OT') {
-      hasUnavailableOt = true;
+    const dsBook = ds.booksById.get(r.bookId);
+    if (!dsBook) {
+      if (ver === 'amh' && canonBook?.testament === 'OT') {
+        hasUnavailableOt = true;
+      }
       continue;
     }
 
-    const dsBook = ds.booksById.get(r.bookId);
-    if (!dsBook) {
-      hasUnavailableOt = true;
-      continue;
-    }
+    if (canonBook?.testament === 'OT') hasOt = true;
+    if (canonBook?.testament === 'NT') hasNt = true;
 
     for (let chNum = r.startChapter; chNum <= r.endChapter; chNum += 1) {
       const kjvCh = kjvDs.chaptersByKey.get(`${r.bookId}:${chNum}`);
@@ -515,7 +518,7 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
           verse: startV,
           endVerse: endV,
           isRange,
-          incompleteInCopy: ver === 'amh' && isRange,
+          incompleteInCopy: ver === 'amh' && canonBook?.testament === 'NT' && isRange,
           text: v.text,
           segments: [{ t: v.text }],
           paragraphStart: Boolean(v.paragraphStart),
@@ -535,11 +538,28 @@ export function lookupPassageForVersion(input, defaultBookId = null, version = '
       : 'Amharic not available for Old Testament passages.';
   }
 
+  let translationLabel = meta.shortLabel;
+  let copyrightNotice = ds.meta?.copyright || meta.copyrightNotice;
+  if (ver === 'amh') {
+    const ntCopyright = ds.meta?.copyright || meta.copyrightNotice;
+    const otCopyright = ds.meta?.otCopyright || meta.otCopyrightNotice;
+    if (hasOt && hasNt) {
+      translationLabel = 'Amharic (ULB OT · 1962 NT)';
+      copyrightNotice = `${otCopyright} New Testament: ${ntCopyright}`;
+    } else if (hasOt) {
+      translationLabel = 'Amharic (ULB OT)';
+      copyrightNotice = otCopyright;
+    } else {
+      translationLabel = 'Amharic (1962 NT)';
+      copyrightNotice = ntCopyright;
+    }
+  }
+
   return {
     ok: true,
     version: ver,
-    translationLabel: meta.shortLabel,
-    copyrightNotice: ds.meta?.copyright || meta.copyrightNotice,
+    translationLabel,
+    copyrightNotice,
     unavailableMessage,
     normalizedRef: kjvParsed.normalizedRef,
     ranges: kjvParsed.ranges,

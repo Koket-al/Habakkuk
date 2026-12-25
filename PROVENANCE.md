@@ -58,14 +58,16 @@ All Scripture, original-language morphology/lexicons, and cross-references are b
 
 ---
 
-## 5. Amharic New Testament (1962)
-- **Source Dataset:** eBible.org `amh` (New Testament only, damaged/abridged verse ranges retained verbatim)
-- **Download URL:** https://ebible.org/Scriptures/amh_usfm.zip
+## 5. Amharic Bible (Door43 ULB Old Testament + eBible 1962 New Testament)
+- **Old Testament Source Dataset:** Door43 `am_ulb` v7.2 (`https://git.door43.org/Door43-Catalog/am_ulb/archive/v7.2.zip`)
+- **Old Testament SHA-256 (`am_ulb.zip`):** `78046cc337c77ef50a9319c621a4875a19efaf7c728ee0ec8a57b62ac355db00`
+- **Old Testament License:** Creative Commons Attribution-ShareAlike 4.0 International (**CC BY-SA 4.0**) — Door43 World Missions Community (`Original work available at https://door43.org/.`).
+- **New Testament Source Dataset:** eBible.org `amh` (`https://ebible.org/Scriptures/amh_usfm.zip`)
+- **New Testament SHA-256 (`amh_usfm.zip`):** `98a18377d4a3ba2d7ef082a9d31f3fc03d0480574e6053c44b948f31dd6dd77c`
+- **New Testament Copyright & License:** © 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia. (Non-commercial use only with full copyright statement included.)
 - **Download Date:** 2026-12-24
-- **SHA-256 (`amh_usfm.zip`):** `98a18377d4a3ba2d7ef082a9d31f3fc03d0480574e6053c44b948f31dd6dd77c`
-- **SHA-256 (`server/data/amh.json`):** `abb95cfa14d716593df297528fca9733f1c5190b9dcabd2ec64d7a5abc841db7`
-- **Copyright & License:** © 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia. (Non-commercial use only with full copyright statement included.)
+- **SHA-256 (`server/data/amh.json`):** `453eb4b6fafaca8503c59dd32a8be52ea5f5208f00075c7e1901404960598b63`
 - **Conversion Steps (`server/scripts/build-translations.mjs`):**
-  - Parsed all 27 canonical New Testament USFM books (`260` chapters, `7,369` verse entries including `254` combined verse ranges such as John 1:24–26), retaining exact verse numbers and flagging every combined verse range `"incomplete in this copy"`. Old Testament passages return `"Amharic not available"`.
+  - Compiled all **66 canonical books** (**1,189 chapters**, **30,506 verse entries**): all **39 Old Testament books** from Door43 `am_ulb` (`7` combined verse ranges preserved verbatim) and all **27 New Testament books** from eBible.org `amh` (`254` combined verse ranges such as John 1:24–26 preserved verbatim and flagged `"incomplete in this copy"`). Each testament displays its respective copyright/license attribution cleanly.
 
 

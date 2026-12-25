@@ -567,12 +567,19 @@ test('10. Afaan Oromoo (gaz) & Amharic (amh) Passage Lookup: Galatians 1, John 1
     assert.equal(amhJhn25.verses[0].shortRef, '1:24–26');
     assert.equal(amhJhn25.verses[0].incompleteInCopy, true);
 
-    // Amharic Old Testament must report "Amharic not available" without substituting KJV or AI
+    // Amharic Old Testament uses Door43 am_ulb (CC BY-SA 4.0) across all 39 OT books
     const amhOtRes = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&version=amh`);
     assert.equal(amhOtRes.status, 200);
     const amhOt = await amhOtRes.json();
-    assert.equal(amhOt.unavailableMessage, 'Amharic not available');
-    assert.equal(amhOt.verses.length, 0);
+    assert.equal(amhOt.unavailableMessage, '');
+    assert.equal(amhOt.verses.length, 1);
+    assert.match(amhOt.verses[0].text, /እግዚአብሔር/);
+    assert.match(amhOt.copyrightNotice, /CC BY-SA 4\.0/);
+    assert.match(amhOt.copyrightNotice, /door43\.org/);
+
+    const amhPsa23 = lookupPassageForVersion('Psalm 23:1', 'PSA', 'amh');
+    assert.equal(amhPsa23.ok, true);
+    assert.match(amhPsa23.verses[0].text, /እረኛዬ/);
 
     // Afaan Oromoo (gaz) includes full Biblica CC BY-SA 4.0 copyright notice and all 66 books
     const gazGen1Res = await fetch(`${baseUrl}/api/passage?ref=${encodeURIComponent('Genesis 1:1')}&version=gaz`);

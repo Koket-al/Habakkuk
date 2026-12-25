@@ -26,14 +26,17 @@ const DATASETS = [
   {
     id: 'amh',
     zipName: 'amh_usfm.zip',
+    otZipName: 'am_ulb.zip',
+    otUrl: 'https://git.door43.org/Door43-Catalog/am_ulb/archive/v7.2.zip',
     outName: 'amh.json',
     url: 'https://ebible.org/Scriptures/amh_usfm.zip',
-    translation: 'Amharic New Testament (1962)',
+    translation: 'Amharic Bible (ULB OT · 1962 NT)',
     sourceId: 'amh',
     copyright: '© 1962, 2003 United Bible Societies, with permission of the Bible Society of Ethiopia.',
-    license: 'Non-commercial use with full copyright statement; commercial use requires permission of the Bible Society of Ethiopia',
-    attribution: 'United Bible Societies / Bible Society of Ethiopia via eBible.org (amh)',
-    testaments: ['NT']
+    otCopyright: 'Old Testament: Amharic Unlocked Literal Bible (CC BY-SA 4.0 · Original work available at https://door43.org/).',
+    license: 'OT: CC BY-SA 4.0 (Door43); NT: Non-commercial use with full UBS/BSE copyright statement',
+    attribution: 'OT: Door43 World Missions Community (am_ulb v7.2); NT: United Bible Societies / Bible Society of Ethiopia via eBible.org (amh)',
+    testaments: ['OT', 'NT']
   }
 ];
 
@@ -66,7 +69,7 @@ function extractFootnotes(rawLine) {
   return { cleaned, footnotes };
 }
 
-const HEADER_ONLY_MARKERS = new Set(['id', 'h', 'toc1', 'toc2', 'toc3', 'mt1', 'mt2', 'mt3', 'cl']);
+const HEADER_ONLY_MARKERS = new Set(['id', 'ide', 'h', 'toc1', 'toc2', 'toc3', 'mt', 'mt1', 'mt2', 'mt3', 'cl', 's5']);
 const TITLE_MARKERS = new Set(['s1', 's2', 's3', 'ms1', 'mr', 'd', 'r', 'sp', 'qa']);
 const CONTINUATION_PARAGRAPH_MARKERS = new Set([
   'p',
@@ -113,12 +116,13 @@ function parseBookUsfm(content, datasetId) {
 
     const tagMatch = line.match(/^\\([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
     if (!tagMatch) {
-      // Plain continuation text if any
-      if (currentVerse && line) {
+      // Plain continuation line immediately after an empty \v marker (e.g., am_ulb OT);
+      // ignore any duplicate numbered paste line if currentVerse already has text.
+      if (currentVerse && !currentVerse.text && line) {
         const { cleaned, footnotes } = extractFootnotes(line);
         const addTxt = parseInlineText(cleaned);
         if (addTxt) {
-          currentVerse.text = currentVerse.text ? `${currentVerse.text} ${addTxt}` : addTxt;
+          currentVerse.text = addTxt;
         }
         if (footnotes.length) {
           currentVerse.footnotes = [...(currentVerse.footnotes || []), ...footnotes];
@@ -227,6 +231,14 @@ function parseBookUsfm(content, datasetId) {
       continue;
     }
 
+    if (tag === 'f') {
+      const { footnotes } = extractFootnotes(line);
+      if (currentVerse && footnotes.length > 0) {
+        currentVerse.footnotes = [...(currentVerse.footnotes || []), ...footnotes];
+      }
+      continue;
+    }
+
     if (CONTINUATION_PARAGRAPH_MARKERS.has(tag)) {
       if (!currentChapter) continue;
       if (!arg) {
@@ -259,33 +271,48 @@ function parseBookUsfm(content, datasetId) {
   return { bookId, toc1, toc2, mt1, chapters };
 }
 
-async function ensureZip(dataset) {
-  const zipPath = path.join(TMP_DIR, dataset.zipName);
+async function ensureZip(zipName, url) {
+  const zipPath = path.join(TMP_DIR, zipName);
   if (fs.existsSync(zipPath)) return zipPath;
   fs.mkdirSync(TMP_DIR, { recursive: true });
-  console.log(`Downloading ${dataset.url}...`);
-  const res = await fetch(dataset.url);
-  if (!res.ok) throw new Error(`Failed downloading ${dataset.url}: HTTP ${res.status}`);
+  console.log(`Downloading ${url}...`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Failed downloading ${url}: HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   fs.writeFileSync(zipPath, buf);
   return zipPath;
 }
 
 async function buildDataset(dataset) {
-  const zipPath = await ensureZip(dataset);
+  const zipPath = await ensureZip(dataset.zipName, dataset.url);
   const zipBytes = fs.readFileSync(zipPath);
   const zipSha256 = crypto.createHash('sha256').update(zipBytes).digest('hex');
 
+  const parsedById = new Map();
+
+  let otZipSha256 = null;
+  if (dataset.otZipName && dataset.otUrl) {
+    const otZipPath = await ensureZip(dataset.otZipName, dataset.otUrl);
+    const otZipBytes = fs.readFileSync(otZipPath);
+    otZipSha256 = crypto.createHash('sha256').update(otZipBytes).digest('hex');
+    const otZip = new AdmZip(otZipPath);
+    for (const entry of otZip.getEntries().filter((e) => e.entryName.endsWith('.usfm'))) {
+      const parsed = parseBookUsfm(entry.getData().toString('utf8'), `${dataset.id}-ot`);
+      const meta = CANON_BY_ID.get(parsed.bookId);
+      if (meta?.testament === 'OT') {
+        parsedById.set(parsed.bookId, { ...parsed, sourceDataset: 'am_ulb' });
+      }
+    }
+  }
+
   const zip = new AdmZip(zipPath);
   const entries = zip.getEntries().filter((e) => e.entryName.endsWith('.usfm'));
-
-  const parsedById = new Map();
   for (const entry of entries) {
     const parsed = parseBookUsfm(entry.getData().toString('utf8'), dataset.id);
     if (!CANON_BY_ID.has(parsed.bookId)) {
       throw new Error(`Unexpected book outside 66-book canon in ${dataset.id}: ${parsed.bookId}`);
     }
-    parsedById.set(parsed.bookId, parsed);
+    parsedById.set(parsed.bookId, { ...parsed, sourceDataset: dataset.sourceId });
   }
 
   const books = [];
@@ -316,6 +343,7 @@ async function buildDataset(dataset) {
       name: meta.name,
       testament: meta.testament,
       singleChapter: Boolean(meta.singleChapter),
+      sourceDataset: parsed.sourceDataset,
       localTitle: parsed.toc1 || parsed.mt1 || meta.name,
       chapters: parsed.chapters
     });
@@ -328,7 +356,9 @@ async function buildDataset(dataset) {
       sourceId: dataset.sourceId,
       sourceUrl: dataset.url,
       zipSha256,
+      ...(otZipSha256 ? { otSourceId: 'am_ulb', otSourceUrl: dataset.otUrl, otZipSha256 } : {}),
       copyright: dataset.copyright,
+      ...(dataset.otCopyright ? { otCopyright: dataset.otCopyright } : {}),
       license: dataset.license,
       attribution: dataset.attribution,
       testaments: dataset.testaments,
@@ -349,8 +379,9 @@ async function buildDataset(dataset) {
 
   console.log(`Built ${dataset.id} -> ${outPath}`);
   console.log(`  Books: ${books.length}, Chapters: ${totalChapters}, Entries: ${totalVerses}, Ranges: ${rangeEntries}`);
-  console.log(`  ZIP SHA-256:  ${zipSha256}`);
-  console.log(`  JSON SHA-256: ${jsonSha256}`);
+  console.log(`  ZIP SHA-256:    ${zipSha256}`);
+  if (otZipSha256) console.log(`  OT ZIP SHA-256: ${otZipSha256}`);
+  console.log(`  JSON SHA-256:   ${jsonSha256}`);
   console.log(`  Size: ${(fs.statSync(outPath).size / (1024 * 1024)).toFixed(2)} MB`);
 }
 
@@ -365,3 +396,4 @@ main().catch((err) => {
   console.error('Translation build failed:', err);
   process.exit(1);
 });
+
