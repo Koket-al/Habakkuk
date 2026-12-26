@@ -14,7 +14,7 @@ import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
 
 export default function DashboardPage() {
-  const { books, setWakingUp, workspaceKey } = useWorkspace();
+  const { books, setWakingUp, workspaceKey, setWorkspaceMeta } = useWorkspace();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -28,6 +28,10 @@ export default function DashboardPage() {
     try {
       const data = await apiRequest('/api/workspace', {}, { onWakeup: setWakingUp });
       setSummary(data);
+      setWorkspaceMeta({
+        activeBookId: data?.workspace?.activeBookId || null,
+        studyingBooks: data?.workspace?.studyingBooks || []
+      });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -163,9 +167,13 @@ export default function DashboardPage() {
                   <div key={sb.id} style={{ display: 'inline-flex', alignItems: 'center' }}>
                     <Link
                       to={`/study/${sb.id}`}
-                      className={`nb-btn nb-btn-sm ${activeBookId === sb.id ? 'nb-btn-green' : ''}`}
+                      className="nb-btn nb-btn-sm"
+                      style={{
+                        background: activeBookId === sb.id ? 'var(--lime-acid)' : 'var(--peach-warm)',
+                        color: 'var(--ink-black)'
+                      }}
                     >
-                      {sb.name}
+                      {activeBookId === sb.id ? `★ ${sb.name}` : sb.name}
                     </Link>
                     <button
                       type="button"
@@ -332,9 +340,23 @@ export default function DashboardPage() {
             <span className="nb-pill nb-pill-purple" style={{ marginBottom: '6px' }}>
               <Layers size={13} /> 66 Books of the Bible
             </span>
-            <h2 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800 }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: '1.45rem', fontWeight: 800 }}>
               Open or Study Any Book of the Bible
             </h2>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700 }}>
+              <span
+                className="nb-pill"
+                style={{ background: 'var(--lime-acid)', borderColor: 'var(--crimson-deep)', boxShadow: 'none', padding: '2px 8px' }}
+              >
+                ★ Studying Now
+              </span>
+              <span
+                className="nb-pill"
+                style={{ background: 'var(--peach-warm)', boxShadow: 'none', padding: '2px 8px' }}
+              >
+                Saved in Studying Space
+              </span>
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -369,56 +391,94 @@ export default function DashboardPage() {
             gap: '12px'
           }}
         >
-          {filteredBooks.map((book) => (
-            <div
-              key={book.id}
-              style={{
-                border: '2px solid var(--ink-black)',
-                background: studyingBookIds.includes(book.id) || activeBookId === book.id
-                  ? 'var(--peach-warm)'
-                  : 'var(--cream-warm)',
-                padding: '12px 14px',
-                display: 'grid',
-                gap: '10px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' }}>
-                <strong style={{ fontSize: '1rem' }}>
-                  {book.name}
-                </strong>
-                <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
-                  {book.testament} · {book.chapterCount}ch
-                </span>
-              </div>
+          {filteredBooks.map((book) => {
+            const isCurrent = activeBookId === book.id;
+            const isStudying = studyingBookIds.includes(book.id);
+            return (
+              <div
+                key={book.id}
+                style={{
+                  border: isCurrent ? '3px solid var(--crimson-deep)' : '2px solid var(--ink-black)',
+                  boxShadow: isCurrent
+                    ? '4px 4px 0 var(--crimson-deep)'
+                    : isStudying
+                      ? '4px 4px 0 var(--ink-black)'
+                      : 'none',
+                  background: isCurrent
+                    ? 'var(--lime-acid)'
+                    : isStudying
+                      ? 'var(--peach-warm)'
+                      : 'var(--cream-warm)',
+                  padding: '12px 14px',
+                  display: 'grid',
+                  gap: '10px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: '1rem' }}>
+                      {book.name}
+                    </strong>
+                    {isCurrent ? (
+                      <span
+                        className="nb-pill"
+                        style={{
+                          background: 'var(--crimson-deep)',
+                          color: 'var(--cream-warm)',
+                          fontSize: '0.64rem',
+                          padding: '1px 6px'
+                        }}
+                      >
+                        ★ Studying Now
+                      </span>
+                    ) : isStudying ? (
+                      <span
+                        className="nb-pill"
+                        style={{
+                          background: 'var(--lime-acid)',
+                          color: 'var(--ink-black)',
+                          fontSize: '0.64rem',
+                          padding: '1px 6px'
+                        }}
+                      >
+                        Studying
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="mono" style={{ fontSize: '0.74rem', fontWeight: 700 }}>
+                    {book.testament} · {book.chapterCount}ch
+                  </span>
+                </div>
 
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button
-                  type="button"
-                  className="nb-btn nb-btn-sm nb-btn-sand"
-                  style={{ flex: 1, padding: '6px 8px' }}
-                  onClick={() => handleSelectBook(book, 'read')}
-                >
-                  Read
-                </button>
-                <button
-                  type="button"
-                  className="nb-btn nb-btn-sm"
-                  style={{ flex: 1, padding: '6px 8px' }}
-                  onClick={() => handleSelectBook(book, 'background')}
-                >
-                  Background
-                </button>
-                <button
-                  type="button"
-                  className="nb-btn nb-btn-sm nb-btn-green"
-                  style={{ flex: 1, padding: '6px 8px' }}
-                  onClick={() => handleSelectBook(book, 'study')}
-                >
-                  Study
-                </button>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm nb-btn-sand"
+                    style={{ flex: 1, padding: '6px 8px' }}
+                    onClick={() => handleSelectBook(book, 'read')}
+                  >
+                    Read
+                  </button>
+                  <button
+                    type="button"
+                    className="nb-btn nb-btn-sm"
+                    style={{ flex: 1, padding: '6px 8px' }}
+                    onClick={() => handleSelectBook(book, 'background')}
+                  >
+                    Background
+                  </button>
+                  <button
+                    type="button"
+                    className={`nb-btn nb-btn-sm ${isCurrent ? 'nb-btn-primary' : 'nb-btn-green'}`}
+                    style={{ flex: 1, padding: '6px 8px' }}
+                    onClick={() => handleSelectBook(book, 'study')}
+                  >
+                    Study
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </main>

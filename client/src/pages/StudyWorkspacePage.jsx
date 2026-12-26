@@ -29,7 +29,8 @@ export default function StudyWorkspacePage() {
   const { bookId: paramBookId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { books, setWakingUp, workspaceKey } = useWorkspace();
+  const { books, setWakingUp, workspaceKey, workspaceMeta } = useWorkspace();
+  const studyingSet = new Set(workspaceMeta?.studyingBooks || []);
 
   const [selectedBookId, setSelectedBookId] = useState(paramBookId?.toUpperCase() || 'GEN');
   const [refInput, setRefInput] = useState(searchParams.get('ref') || '');
@@ -448,10 +449,28 @@ export default function StudyWorkspacePage() {
       <section className="nb-card" style={{ background: 'var(--bg-sand)', display: 'grid', gap: '14px' }}>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
           <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-            <label className="nb-label" htmlFor="book-select">Book (66 Books of the Bible)</label>
+            <label className="nb-label" htmlFor="book-select" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span>Book (66 Books of the Bible)</span>
+              {workspaceMeta?.activeBookId === selectedBookId ? (
+                <span className="nb-pill" style={{ background: 'var(--lime-acid)', padding: '1px 6px', fontSize: '0.64rem' }}>
+                  ★ Studying Now
+                </span>
+              ) : studyingSet.has(selectedBookId) ? (
+                <span className="nb-pill" style={{ background: 'var(--peach-warm)', padding: '1px 6px', fontSize: '0.64rem' }}>
+                  Studying
+                </span>
+              ) : null}
+            </label>
             <select
               id="book-select"
               className="nb-select"
+              style={{
+                background: workspaceMeta?.activeBookId === selectedBookId
+                  ? 'var(--lime-acid)'
+                  : studyingSet.has(selectedBookId)
+                    ? 'var(--peach-warm)'
+                    : '#ffffff'
+              }}
               value={selectedBookId}
               onChange={(e) => {
                 const nextId = e.target.value;
@@ -465,7 +484,9 @@ export default function StudyWorkspacePage() {
             >
               {books.map((b) => (
                 <option key={b.id} value={b.id}>
+                  {workspaceMeta?.activeBookId === b.id ? '★ ' : studyingSet.has(b.id) ? '• ' : ''}
                   {b.name} ({b.chapterCount}ch)
+                  {studyingSet.has(b.id) ? ' — Studying' : ''}
                 </option>
               ))}
             </select>

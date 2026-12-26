@@ -17,7 +17,21 @@ export function WorkspaceProvider({ children }) {
   const [savedKeys, setSavedKeys] = useState(() => getSavedWorkspaceKeys());
   const [health, setHealth] = useState(null);
   const [books, setBooks] = useState([]);
+  const [workspaceMeta, setWorkspaceMeta] = useState({ activeBookId: null, studyingBooks: [] });
   const [wakingUp, setWakingUp] = useState(false);
+
+  const refreshWorkspaceMeta = useCallback(async () => {
+    try {
+      const res = await apiRequest('/api/workspace', {}, { onWakeup: setWakingUp });
+      const ws = res?.workspace || {};
+      setWorkspaceMeta({
+        activeBookId: ws.activeBookId || null,
+        studyingBooks: ws.studyingBooks || []
+      });
+    } catch {
+      // Ignore silent load error
+    }
+  }, []);
 
   const refreshHealthAndBooks = useCallback(async () => {
     try {
@@ -35,6 +49,10 @@ export function WorkspaceProvider({ children }) {
   useEffect(() => {
     refreshHealthAndBooks();
   }, [refreshHealthAndBooks]);
+
+  useEffect(() => {
+    refreshWorkspaceMeta();
+  }, [refreshWorkspaceMeta, workspaceKey]);
 
   const switchWorkspaceKey = useCallback((nextKey, username = '') => {
     const res = setStoredWorkspaceKey(nextKey, username);
@@ -79,6 +97,9 @@ export function WorkspaceProvider({ children }) {
         removeWorkspaceKey,
         health,
         books,
+        workspaceMeta,
+        setWorkspaceMeta,
+        refreshWorkspaceMeta,
         wakingUp,
         setWakingUp,
         refreshHealthAndBooks

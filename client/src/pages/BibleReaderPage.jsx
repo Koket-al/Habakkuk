@@ -16,7 +16,8 @@ import KjvVerseBlock from '../components/KjvVerseBlock.jsx';
 export default function BibleReaderPage() {
   const { bookId: routeBookId, chapter: routeChapter } = useParams();
   const navigate = useNavigate();
-  const { books, setWakingUp } = useWorkspace();
+  const { books, setWakingUp, workspaceMeta } = useWorkspace();
+  const studyingSet = new Set(workspaceMeta?.studyingBooks || []);
 
   const initialBook = String(routeBookId || 'GEN').toUpperCase();
   const initialChap = Math.max(1, Number.parseInt(routeChapter || '1', 10) || 1);
@@ -156,10 +157,28 @@ export default function BibleReaderPage() {
 
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'end' }}>
           <div style={{ flex: '1 1 170px', minWidth: 0 }}>
-            <label className="nb-label" htmlFor="reader-book-select">Book</label>
+            <label className="nb-label" htmlFor="reader-book-select" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span>Book</span>
+              {workspaceMeta?.activeBookId === selectedBookId ? (
+                <span className="nb-pill" style={{ background: 'var(--lime-acid)', padding: '1px 6px', fontSize: '0.64rem' }}>
+                  ★ Studying Now
+                </span>
+              ) : studyingSet.has(selectedBookId) ? (
+                <span className="nb-pill" style={{ background: 'var(--peach-warm)', padding: '1px 6px', fontSize: '0.64rem' }}>
+                  Studying
+                </span>
+              ) : null}
+            </label>
             <select
               id="reader-book-select"
               className="nb-select"
+              style={{
+                background: workspaceMeta?.activeBookId === selectedBookId
+                  ? 'var(--lime-acid)'
+                  : studyingSet.has(selectedBookId)
+                    ? 'var(--peach-warm)'
+                    : '#ffffff'
+              }}
               value={selectedBookId}
               onChange={(e) => {
                 const next = books.find((b) => b.id === e.target.value);
@@ -168,7 +187,9 @@ export default function BibleReaderPage() {
             >
               {books.map((b) => (
                 <option key={b.id} value={b.id}>
+                  {workspaceMeta?.activeBookId === b.id ? '★ ' : studyingSet.has(b.id) ? '• ' : ''}
                   {b.name} ({b.chapterCount} ch)
+                  {studyingSet.has(b.id) ? ' — Studying' : ''}
                 </option>
               ))}
             </select>

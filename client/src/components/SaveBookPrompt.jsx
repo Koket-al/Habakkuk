@@ -4,7 +4,7 @@ import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { apiRequest } from '../utils/api.js';
 
 export default function SaveBookPrompt({ bookId, bookName, onWorkspaceChange }) {
-  const { workspaceKey, setWakingUp } = useWorkspace();
+  const { workspaceKey, setWakingUp, setWorkspaceMeta } = useWorkspace();
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -18,13 +18,18 @@ export default function SaveBookPrompt({ bookId, bookName, onWorkspaceChange }) 
     setLoading(true);
     try {
       const res = await apiRequest('/api/workspace', {}, { onWakeup: setWakingUp });
-      setWorkspace(res.workspace || null);
+      const ws = res.workspace || null;
+      setWorkspace(ws);
+      setWorkspaceMeta({
+        activeBookId: ws?.activeBookId || null,
+        studyingBooks: ws?.studyingBooks || []
+      });
     } catch {
       // Ignore silent load error
     } finally {
       setLoading(false);
     }
-  }, [upperId, setWakingUp]);
+  }, [upperId, setWakingUp, setWorkspaceMeta]);
 
   useEffect(() => {
     setStatusMsg('');
@@ -47,9 +52,14 @@ export default function SaveBookPrompt({ bookId, bookName, onWorkspaceChange }) 
         { method: 'PATCH', body: JSON.stringify(body) },
         { onWakeup: setWakingUp }
       );
-      setWorkspace(res.workspace || null);
+      const ws = res.workspace || null;
+      setWorkspace(ws);
+      setWorkspaceMeta({
+        activeBookId: ws?.activeBookId || null,
+        studyingBooks: ws?.studyingBooks || []
+      });
       if (message) setStatusMsg(message);
-      if (onWorkspaceChange) onWorkspaceChange(res.workspace || null);
+      if (onWorkspaceChange) onWorkspaceChange(ws);
     } catch {
       // Leave prompt available on transient failure
     } finally {

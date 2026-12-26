@@ -23,6 +23,7 @@ export default function HistorySettingsPage() {
     rotateWorkspaceKey,
     renameWorkspaceProfile,
     removeWorkspaceKey,
+    refreshWorkspaceMeta,
     setWakingUp
   } = useWorkspace();
   const [history, setHistory] = useState(null);
@@ -171,6 +172,7 @@ export default function HistorySettingsPage() {
         { onWakeup: setWakingUp }
       );
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -181,6 +183,7 @@ export default function HistorySettingsPage() {
     try {
       await apiRequest(`/api/background/${encodeURIComponent(bookId)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -191,6 +194,7 @@ export default function HistorySettingsPage() {
     try {
       await apiRequest(`/api/analyses/${encodeURIComponent(id)}`, { method: 'DELETE' }, { onWakeup: setWakingUp });
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -205,6 +209,7 @@ export default function HistorySettingsPage() {
         { onWakeup: setWakingUp }
       );
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -219,6 +224,7 @@ export default function HistorySettingsPage() {
         { onWakeup: setWakingUp }
       );
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -233,6 +239,7 @@ export default function HistorySettingsPage() {
         { onWakeup: setWakingUp }
       );
       await loadHistory();
+      refreshWorkspaceMeta();
     } catch (err) {
       setError(err.message);
     }
@@ -416,11 +423,23 @@ export default function HistorySettingsPage() {
                 <div className="nb-label">Books Saved in Studying Space</div>
                 {history.workspace.studyingBooks.map((bId) => {
                   const bk = books.find((b) => b.id === bId);
+                  const isCurrent = history.workspace?.activeBookId === bId;
                   return (
                     <div key={bId} style={{ display: 'flex', gap: '6px', alignItems: 'stretch' }}>
-                      <Link to={`/study/${bId}`} className="nb-btn nb-btn-sm nb-btn-green" style={{ flex: 1, justifyContent: 'space-between' }}>
-                        <span>{bk?.name || bId}</span>
-                        <span className="mono" style={{ fontSize: '0.72rem' }}>Studying</span>
+                      <Link
+                        to={`/study/${bId}`}
+                        className="nb-btn nb-btn-sm"
+                        style={{
+                          flex: 1,
+                          justifyContent: 'space-between',
+                          background: isCurrent ? 'var(--lime-acid)' : 'var(--peach-warm)',
+                          color: 'var(--ink-black)'
+                        }}
+                      >
+                        <span>{isCurrent ? `★ ${bk?.name || bId}` : bk?.name || bId}</span>
+                        <span className="mono" style={{ fontSize: '0.72rem' }}>
+                          {isCurrent ? 'Studying Now' : 'Studying'}
+                        </span>
                       </Link>
                       <button
                         type="button"
