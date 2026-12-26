@@ -380,7 +380,7 @@ export function previewAnalysisRequest({ referenceInput = '', chatMessage = '', 
     return {
       ok: false,
       needsClarification: true,
-      error: 'I could not identify an exact Bible reference in your message. Please specify the book and verses (for example: "Galatians 1:1–10" or "Jude 4").'
+      error: 'I could not identify an exact Bible reference in your message. Please specify the book and verses (for example: "Genesis 1:1–10" or "Jude 4").'
     };
   }
   if (candidates.length > 1) {

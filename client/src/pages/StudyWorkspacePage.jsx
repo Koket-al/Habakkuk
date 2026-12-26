@@ -31,8 +31,8 @@ export default function StudyWorkspacePage() {
   const navigate = useNavigate();
   const { books, setWakingUp, workspaceKey } = useWorkspace();
 
-  const [selectedBookId, setSelectedBookId] = useState(paramBookId?.toUpperCase() || 'GAL');
-  const [refInput, setRefInput] = useState(searchParams.get('ref') || 'Galatians 1:1–10');
+  const [selectedBookId, setSelectedBookId] = useState(paramBookId?.toUpperCase() || 'GEN');
+  const [refInput, setRefInput] = useState(searchParams.get('ref') || '');
   const [bibleVersion, setBibleVersion] = useState('kjv');
   const [activeTab, setActiveTab] = useState('read'); // 'read' | 'qa' | 'ibs'
 
@@ -97,17 +97,7 @@ export default function StudyWorkspacePage() {
   }, [reportsMenuOpen]);
 
   const activeBook = books.find((b) => b.id === selectedBookId) || null;
-
-  useEffect(() => {
-    if (paramBookId) {
-      const upper = paramBookId.toUpperCase();
-      setSelectedBookId(upper);
-      if (!searchParams.get('ref')) {
-        const b = books.find((bk) => bk.id === upper);
-        if (b) setRefInput(b.singleChapter ? `${b.name} 1–10` : `${b.name} 1`);
-      }
-    }
-  }, [paramBookId, books, searchParams]);
+  const explicitUrlRef = searchParams.get('ref') || '';
 
   const loadSavedNoteForRef = useCallback(async (normalizedRef, bId) => {
     skipNextAutosave.current = true;
@@ -167,9 +157,21 @@ export default function StudyWorkspacePage() {
   }, [selectedBookId, bibleVersion, setWakingUp, loadSavedNoteForRef]);
 
   useEffect(() => {
-    lookupPassage(refInput, selectedBookId);
+    if (!books.length) return;
+    const targetBookId = paramBookId ? paramBookId.toUpperCase() : 'GEN';
+    setSelectedBookId(targetBookId);
+    if (explicitUrlRef) {
+      setRefInput(explicitUrlRef);
+      lookupPassage(explicitUrlRef, targetBookId);
+      return;
+    }
+    setRefInput('');
+    const b = books.find((bk) => bk.id === targetBookId) || books[0];
+    if (b) {
+      lookupPassage(b.singleChapter ? b.name : `${b.name} 1`, b.id);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceKey]);
+  }, [paramBookId, explicitUrlRef, workspaceKey, books]);
 
   // Load Q&A & Analysis history
   const refreshQaAndAnalyses = useCallback(async () => {
@@ -454,11 +456,10 @@ export default function StudyWorkspacePage() {
               onChange={(e) => {
                 const nextId = e.target.value;
                 setSelectedBookId(nextId);
+                setRefInput('');
                 const b = books.find((bk) => bk.id === nextId);
                 if (b) {
-                  const defaultRef = b.singleChapter ? `${b.name} 1–10` : `${b.name} 1`;
-                  setRefInput(defaultRef);
-                  lookupPassage(defaultRef, nextId);
+                  lookupPassage(b.singleChapter ? b.name : `${b.name} 1`, nextId);
                 }
               }}
             >
@@ -479,7 +480,10 @@ export default function StudyWorkspacePage() {
               onChange={(e) => {
                 const nextVer = e.target.value;
                 setBibleVersion(nextVer);
-                lookupPassage(refInput, selectedBookId, nextVer);
+                const target = refInput.trim()
+                  || passage?.normalizedRef
+                  || (activeBook?.singleChapter ? activeBook.name : `${activeBook?.name || 'Genesis'} 1`);
+                lookupPassage(target, selectedBookId, nextVer);
               }}
             >
               <option value="kjv">KJV</option>
@@ -492,7 +496,10 @@ export default function StudyWorkspacePage() {
             style={{ flex: '2 1 250px', display: 'flex', gap: '10px', alignItems: 'end', flexWrap: 'wrap', minWidth: 0 }}
             onSubmit={(e) => {
               e.preventDefault();
-              lookupPassage(refInput, selectedBookId, bibleVersion);
+              const target = refInput.trim()
+                || passage?.normalizedRef
+                || (activeBook?.singleChapter ? activeBook.name : `${activeBook?.name || 'Genesis'} 1`);
+              lookupPassage(target, selectedBookId, bibleVersion);
             }}
           >
             <div style={{ flex: '1 1 180px', minWidth: 0 }}>
@@ -507,8 +514,8 @@ export default function StudyWorkspacePage() {
                 onChange={(e) => setRefInput(e.target.value)}
                 placeholder={
                   activeBook?.singleChapter
-                    ? `Type any verse or range in ${activeBook.name} (e.g. 4 or 1–10)`
-                    : `Type any chapter or verses in ${activeBook?.name || 'this book'} (e.g. 2, 1:1–10, 1–3)`
+                    ? `e.g. ${activeBook.name} 1–10 or 4`
+                    : `e.g. ${activeBook?.name || 'Genesis'} 1:1–10 or 1`
                 }
               />
             </div>
@@ -626,7 +633,7 @@ export default function StudyWorkspacePage() {
                 className={`nb-chapter-btn ${activeStudyChapter === ch ? 'is-active' : ''}`}
                 onClick={() => {
                   const r = `${activeBook.name} ${ch}`;
-                  setRefInput(r);
+                  setRefInput('');
                   lookupPassage(r, selectedBookId);
                 }}
               >
@@ -1132,7 +1139,11 @@ export default function StudyWorkspacePage() {
                 rows={3}
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
-                placeholder='Ask a question (e.g., "Why did Paul write Galatians?" or "What does accursed mean in Galatians 1:8?") or say "I have finished studying Galatians 1:1–10. Conduct a comprehensive IBS study."'
+                placeholder={
+                  activeBook?.singleChapter
+                    ? `Ask a question about ${activeBook.name} (e.g., "What is the main message here?" or "What does verse 4 mean in context?") or say "I have finished studying ${activeBook.name} 1–10. Conduct a comprehensive IBS study."`
+                    : `Ask a question about ${activeBook?.name || 'this book'} (e.g., "What is the main message here?" or "What does this verse or word mean?") or say "I have finished studying ${activeBook?.name || 'Genesis'} 1:1–10. Conduct a comprehensive IBS study."`
+                }
               />
               <div>
                 <button type="submit" className="nb-btn nb-btn-primary" disabled={asking}>

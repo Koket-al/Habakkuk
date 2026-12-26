@@ -228,8 +228,8 @@ export default function BibleReaderPage() {
                 className="nb-input"
                 placeholder={
                   activeBook?.singleChapter
-                    ? `Any verse in ${activeBook.name} (e.g. 4 or 1–10) or another book`
-                    : `Any chapter (1–${activeBook?.chapterCount || '?'}) or verses (e.g. Psalm 23 or John 3:16–21)`
+                    ? `e.g. ${activeBook.name} 4 or 1–10`
+                    : `Any chapter (1–${activeBook?.chapterCount || '?'}) or verses (e.g. ${activeBook?.name || 'Genesis'} 1:1–10)`
                 }
                 value={customRef}
                 onChange={(e) => setCustomRef(e.target.value)}
@@ -242,7 +242,7 @@ export default function BibleReaderPage() {
         </div>
 
         <div style={{ fontSize: '0.84rem', color: 'var(--indigo-deep)' }}>
-          Choose any book and chapter number above, click a chapter below, or type any chapter or verse range in the box (for example <code>3</code>, <code>3:16–21</code>, or <code>Psalm 23</code>).
+          Choose any book and chapter number above, click a chapter below, or type any chapter or verse range in the box (for example <code>3</code>, <code>1:1–10</code>, or <code>{activeBook?.name || 'Genesis'} 1</code>).
         </div>
 
         {/* Chapter quick navigation strip */}

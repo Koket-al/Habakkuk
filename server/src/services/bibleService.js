@@ -310,7 +310,7 @@ function validateAndExpandRange(ds, book, spec, inheritedChapter = null) {
 export function parseAndLookupPassage(input, defaultBookId = null) {
   const ds = loadKjvDataset();
   if (!input || typeof input !== 'string' || !input.trim()) {
-    return { ok: false, error: 'Please enter a Scripture reference (for example, "Galatians 1:1–10").' };
+    return { ok: false, error: 'Please enter a Scripture reference (for example, "Genesis 1:1–10").' };
   }
 
   const defaultBook = defaultBookId ? CANON_BY_ID.get(defaultBookId.toUpperCase()) || null : null;
